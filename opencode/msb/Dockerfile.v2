@@ -1,11 +1,11 @@
-ARG BUN_VERSION
-ARG OPENCODE_VERSION
-ARG DDGS_BRANCH
+ARG BUN_VERSION=1.4
+ARG OPENCODE_VERSION=2.3
+ARG DDGS_BRANCH=v9.16.1
 ARG UV_VERSION=0.12.13
 
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 ARG BUN_VERSION
 ARG OPENCODE_VERSION
@@ -22,6 +22,8 @@ RUN apt-get update \
   passwd \
   python3 \
   unzip \
+  nodejs \
+  npm \
   && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 1000 agent \
   && useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash agent \
@@ -31,8 +33,6 @@ ENV BUN_INSTALL=/home/agent/.bun
 ENV PATH=/home/agent/.bun/bin:${PATH}
 
 WORKDIR /home/agent
-
-# SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 USER agent
 
@@ -46,6 +46,6 @@ USER agent
 
 RUN bun install --global --trust @opencode/cli@${OPENCODE_VERSION}
 
-RUN git clone --depth 1 --branch ${DDGS_BRANCH} https://github.com/deedy5/ddgs /opt/ddgs
-RUN env --chdir=/opt/ddgs uv venv
-RUN env --chdir=/opt/ddgs uv sync --extra mcp
+RUN git clone --depth 1 --branch ${DDGS_BRANCH} https://github.com/deedy5/ddgs /opt/ddgs \
+  && env --chdir=/opt/ddgs uv venv \
+  && env --chdir=/opt/ddgs uv sync --extra mcp

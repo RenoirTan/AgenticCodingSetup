@@ -197,6 +197,13 @@ class AcsDirLink:
         else:
             logger.warning(f"{dest_path} is missing, skipping unlink")
 
+    def as_mount_str(self, default_opt: str = "rw") -> str:
+        opts = "" if self.opts == default_opt else f":{self.opts}"
+        return f"{shlex.quote(str(self.src_path))}:{shlex.quote(str(self.dest_path))}{opts}"
+
+    def as_msb_mount_str(self) -> str:
+        return self.as_mount_str("rw")
+
 
 @dataclass
 class AcsCmdConfig:
@@ -358,7 +365,7 @@ def prepare_sbx3oc(config: AcsCmdConfig):
     create_shcmd = [
         "sbx",
         "create",
-        "sbx/opencode:latest",
+        "sbx/opencode:2.3.0",
         "--name",
         "my-sandbox",
     ]
@@ -398,24 +405,35 @@ acs_create() {{
 
 
 def prepare_msboc(config: AcsCmdConfig):
-    logger.warning("Preparing microsandbox opencode is not implemented")
+    logger.info("Preparing microsandbox opencode")
+    dir_links = AcsDirLink.parse_dir_links(config.dirs)
+    dir_mounts = [l.as_msb_mount_str() for l in dir_links]
+    mount_flags = ""
+    for d in dir_mounts:
+        mount_flags += f"\n    --mount-dir {d} \\"
+    workdir_path = dir_links[0].dest_path if len(dir_links) >= 1 else None
+    workdir = workdir_path or Path("/home/agent")
+    workdir_flag = f"\n    --workdir {shlex.quote(str(workdir))} \\"
+    container_name = shlex.quote(
+        "opencode" + (f"-{workdir_path.name}" if workdir_path is not None else "")
+    )
     config_mount = shlex.quote(
         f"{MSB_OPENCODE_CONFIG_SRC}:/home/agent/.config/opencode:rw"
     )
+    universal_mount = shlex.quote(f"{UNIVERSAL_CONFIG_SRC}:/home/agent/.agents:rw")
     output = f"""# Example: create the microsandbox
 acs_create() {{
   msb create \\
-    --name opencode \\
+    --name {container_name} \\
     --replace \\
     --cpus 2 \\
     --memory 2G \\
     --root-disk 4G \\
-    --mount-dir "$PWD:/home/agent/project:rw" \\
-    --workdir /home/agent/project \\
+    --net "public,private,host" \\
     --mount-dir {config_mount} \\
-    msboc "$@"
+    --mount-dir {universal_mount} \\{mount_flags}{workdir_flag}
+    msboc:latest "$@"
 }}
-
 # Run OpenCode in the created sandbox
 acs_exec() {{
   msb exec -t opencode -- opencode "$@"
