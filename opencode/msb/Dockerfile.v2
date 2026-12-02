@@ -4,10 +4,11 @@ ARG UV_VERSION=0.12.13
 
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
-FROM sbx/opencode:${OPENCODE_VERSION} AS opencode
+# FROM sbx/opencode:${OPENCODE_VERSION} AS opencode
 
 FROM debian:trixie-slim
 
+ARG OPENCODE_VERSION
 ARG DDGS_BRANCH
 
 RUN apt-get update \
@@ -31,11 +32,14 @@ RUN echo 'agent ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/agent \
   && chmod 0440 /etc/sudoers.d/agent
 
 COPY --from=uv /uv /uvx /usr/local/bin/
-COPY --from=opencode /usr/local/bin/opencode /usr/local/bin/
 
 WORKDIR /home/agent
 
 USER agent
+
+RUN curl -fsSL https://opencode.ai/v2/install -o /tmp/opencode-install.sh \
+  && bash /tmp/opencode-install.sh --version ${OPENCODE_VERSION} \
+  && rm /tmp/opencode-install.sh
 
 RUN git clone --depth 1 --branch ${DDGS_BRANCH} https://github.com/deedy5/ddgs /opt/ddgs \
   && env --chdir=/opt/ddgs uv venv \
