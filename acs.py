@@ -89,10 +89,10 @@ class AcsDirLink:
             if not pretend:
                 dest_path.symlink_to(src_path)
 
-    def unlink(self, pretend: bool = False):
+    def unlink(self, pretend: bool = False, remove_broken: bool = False):
         src_path = self.src_path.absolute()
         dest_path = self.dest_path.absolute()
-        if dest_path.exists():
+        if dest_path.exists() or (remove_broken and dest_path.is_symlink()):
             if dest_path.is_symlink() and src_path.resolve() == dest_path.resolve():
                 logger.info(f"Unlinking {dest_path}")
                 if not pretend:
@@ -349,26 +349,10 @@ class BasePrepareConfig(_BasePreparatoryConfig):
 class BaseUnprepareConfig(_BasePreparatoryConfig):
     NAME: ClassVar[str] = "unprepare"
     HELP: ClassVar[str] = "Tear down setup for agent harness."
-    unlink_config: bool = field(default=False)
-
-    @classmethod
-    def extract_namespace(cls, namespace: Namespace) -> dict[str, Any]:
-        return {
-            **super().extract_namespace(namespace),
-            "unlink_config": namespace.unlink_config,
-        }
 
     @staticmethod
     def add_unprepare_flags_to(parser: ArgumentParser) -> ArgumentParser:
-        parser = _BasePreparatoryConfig.add_preparatory_flags_to(parser)
-        parser.add_argument(
-            "-U",
-            "--unlink-config",
-            dest="unlink_config",
-            action="store_true",
-            help="Unlink docker sbx config. Do not use this flag if there are multiple docker sandbox harnesses running at the same time and you want to keep the config linked for them.",
-        )
-        return parser
+        return _BasePreparatoryConfig.add_preparatory_flags_to(parser)
 
     def to_action(self) -> BaseUnprepareAction:
         return BaseUnprepareAction(self)
@@ -499,6 +483,34 @@ class MsbocPrepareConfig(BasePrepareConfig):
 class SbxocUnprepareConfig(BaseUnprepareConfig):
     NAME: ClassVar[str] = "sbxoc"
     HELP: ClassVar[str] = "Teardown setup for OpenCode agent on Docker Sandboxes."
+    unlink_config: bool = field(default=False)
+    remove_broken_symlinks: bool = field(default=False)
+
+    @classmethod
+    def extract_namespace(cls, namespace: Namespace) -> dict[str, Any]:
+        return {
+            **super().extract_namespace(namespace),
+            "unlink_config": namespace.unlink_config,
+            "remove_broken_symlinks": namespace.remove_broken_symlinks,
+        }
+
+    @classmethod
+    def add_flags_to(cls, parser: ArgumentParser) -> ArgumentParser:
+        parser = super().add_flags_to(parser)
+        parser.add_argument(
+            "-U",
+            "--unlink-config",
+            dest="unlink_config",
+            action="store_true",
+            help="Unlink docker sbx config. Do not use this flag if there are multiple docker sandbox harnesses running at the same time and you want to keep the config linked for them.",
+        )
+        parser.add_argument(
+            "--remove-broken-symlinks",
+            dest="remove_broken_symlinks",
+            action="store_true",
+            help="Remove broken symlinks when unlinking.",
+        )
+        return parser
 
     @classmethod
     def from_sbxoc_config(cls, config: SbxocUnprepareConfig) -> SbxocUnprepareConfig:
@@ -985,6 +997,7 @@ class SbxocUnprepareAction(BaseUnprepareAction):
             dir_links,
             self.config.pretend,
             self.config.unlink_config,
+            self.config.remove_broken_symlinks,
         )
 
 
@@ -1028,14 +1041,15 @@ def _unlink_all(
     dir_links: Iterable[AcsDirLink],
     pretend: bool,
     unlink_config: bool,
+    remove_broken: bool,
 ) -> None:
     if unlink_config:
         logger.info("Unlinking opencode config")
         for link in links:
-            link.unlink(pretend=pretend)
+            link.unlink(pretend=pretend, remove_broken=remove_broken)
     logger.info("Unlinking additional directories")
     for d in dir_links:
-        d.unlink(pretend=pretend)
+        d.unlink(pretend=pretend, remove_broken=remove_broken)
 
 
 def _load_build_config(path: Path, tag: str | None, label: str) -> dict[str, Any]:

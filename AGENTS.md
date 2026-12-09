@@ -18,3 +18,5 @@
 - Item 5: prepare link loops use `_link_all`; unprepare unlink loops use `_unlink_all`. `SbxocUnprepareAction` now holds the shared `do()`, with `COMMON_LINKS` / `LABEL` set by `SbxoldocUnprepareAction` and `Sbx3ocUnprepareAction`.
 - Item 7: `if dir_links`, `mount_flags` via `"".join(...)`, dropped the no-op `unprepare_shcmd[...]` assignment in sbxold prepare, and `shlex.join(map(shlex.quote, ...))` -> `shlex.join(...)` in `_run_build` and sbx3 unprepare's `unprepare_shlex`. The dead sample inside the `Sbx3ocBuildAction.do` triple-quoted comment was left as-is.
 - Fix: sbxold prepare now substitutes `BaseUnprepareConfig.NAME`, so the generated `acs_unprepare` actually unprepares (matches sbx3).
+- Feature: `unprepare sbxoc|sbxoldoc|sbx3oc --remove-broken-symlinks` removes acs-owned broken symlinks; without the flag they are still skipped with a warning. Broken symlinks pointing elsewhere raise `FileExistsError`.
+- Moved `--unlink-config` from `BaseUnprepareConfig` to `SbxocUnprepareConfig` (and descendants), so `unprepare msboc` no longer accepts it. Name unchanged.
