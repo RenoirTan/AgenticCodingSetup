@@ -692,16 +692,7 @@ class SbxoldocBuildAction(SbxocBuildAction):
 
         os.chdir(SBXOLD_OPENCODE_DIR)
         build_config = _load_build_config(SBXOLD_OPENCODE_BUILD_ARGS, tag, "sbxoc")
-        build_env = [
-            f"{k}={shlex.quote(v)}\n" for k, v in build_config["environment"].items()
-        ]
-        dockerfile = build_config.get("dockerfile")
-        if dockerfile is not None:
-            build_env.append(f"DOCKERFILE={dockerfile}\n")
-        build_env.append(f"SBXOC_VERSION={build_config['tag']}\n")
-        with SBXOLD_OPENCODE_BUILD_ENV.open("w") as bef:
-            logger.info(f"Writing config for {build_config['tag']} in .env")
-            bef.writelines(build_env)
+        _write_build_env_from_config(SBXOLD_OPENCODE_BUILD_ENV, build_config, "SBXOC_VERSION")
 
         build_cmd = [
             "docker",
@@ -801,16 +792,7 @@ class MsbocBuildAction(BaseBuildAction):
         logger.info(f"Building msboc:{tag or 'latest'}")
         os.chdir(MSB_OPENCODE_DIR)
         build_config = _load_build_config(MSB_OPENCODE_BUILD_ARGS, tag, "msboc")
-        build_env = [
-            f"{k}={shlex.quote(v)}\n" for k, v in build_config["environment"].items()
-        ]
-        build_env.append(f"MBSOC_VERSION={build_config['tag']}\n")
-        dockerfile = build_config.get("dockerfile")
-        if dockerfile is not None:
-            build_env.append(f"DOCKERFILE={dockerfile}\n")
-        with MSB_OPENCODE_BUILD_ENV.open("w") as bef:
-            logger.info(f"Writing config for {build_config['tag']} in .env")
-            bef.writelines(build_env)
+        _write_build_env_from_config(MSB_OPENCODE_BUILD_ENV, build_config, "MBSOC_VERSION")
 
         build_cmd = [
             "docker",
@@ -1074,6 +1056,26 @@ def _run_build(cmd: list[str], what: str) -> None:
     if ret != 0:
         raise ChildProcessError(f"{what} returned {ret}")
     logger.info("Build successful")
+
+
+def _write_env_file(
+    path: Path, build_env: dict[str, Any], tag: str, version_key: str
+) -> None:
+    lines = [f"{k}={shlex.quote(v)}\n" for k, v in build_env.items()]
+    lines.append(f"{version_key}={tag}\n")
+    with path.open("w") as bef:
+        logger.info(f"Writing config for {tag} in .env")
+        bef.writelines(lines)
+
+
+def _write_build_env_from_config(
+    path: Path, build_config: dict[str, Any], version_key: str
+) -> None:
+    build_env = dict(build_config["environment"])
+    dockerfile = build_config.get("dockerfile")
+    if dockerfile is not None:
+        build_env["DOCKERFILE"] = dockerfile
+    _write_env_file(path, build_env, build_config["tag"], version_key)
 
 
 def build_sbx3_common(tag: str | None = None):

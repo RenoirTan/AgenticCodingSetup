@@ -4,11 +4,6 @@
 
 Behavior-preserving refactor of `acs.py`. No docstrings. Do not change observable behavior (including log messages and emitted `.env` content) except where noted.
 
-### 3. Extract the `.env` writer (2 copies)
-- `SbxoldocBuildAction.do` (~711-720) and `MsbocBuildAction.do` (~846-855).
-- Parameterize the version key (`SBXOC_VERSION` vs `MBSOC_VERSION`).
-- A single line order is acceptable; `.env` line order is semantically irrelevant.
-
 ### 4. Collapse the three identical argparser loops
 - (~578-607). One loop over a list of `(config_list, subparsers, parent)` tuples.
 
@@ -38,3 +33,4 @@ Behavior-preserving refactor of `acs.py`. No docstrings. Do not change observabl
 
 - Item 1: tag-lookup block extracted to `_load_build_config(path, tag, label)`, used by both build actions, `_resolve_kit_args`, and `build_sbx3_common`. No-tag case still picks `configs[-1]`.
 - Item 2: docker Popen/stream/wait/check block extracted to `_run_build(cmd, what)`, used by both compose builds (`"docker build"`) and both buildx builds (`"docker buildx build"`).
+- Item 3: `.env` writer split into generic `_write_env_file(path, build_env, tag, version_key)` plus schema-aware `_write_build_env_from_config(path, build_config, version_key)`, used with `SBXOC_VERSION` / `MBSOC_VERSION`. `DOCKERFILE` is injected into the env dict, so it still precedes the version line (msb ordering changed; semantically irrelevant).
