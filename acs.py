@@ -436,7 +436,7 @@ acs_create() {{
 }}
 # Run OpenCode in the created sandbox
 acs_exec() {{
-  msb exec -t opencode -- opencode "$@"
+  msb exec -t {container_name} -- opencode "$@"
 }}"""
     print(output)
     if not sys.stdout.isatty():
