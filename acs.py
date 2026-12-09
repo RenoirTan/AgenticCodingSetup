@@ -575,36 +575,36 @@ def _make_argparser() -> ArgumentParser:
     prepare_subparsers = prepare_parser.add_subparsers(**common_subparser_args)  # ty: ignore[no-matching-overload]
     unprepare_subparsers = unprepare_parser.add_subparsers(**common_subparser_args)  # ty: ignore[no-matching-overload]
 
-    for cls in [
-        SbxocBuildConfig,
-        SbxoldocBuildConfig,
-        Sbx3ocBuildConfig,
-        MsbocBuildConfig,
+    for classes, subparsers, parent in [
+        (
+            [SbxocBuildConfig, SbxoldocBuildConfig, Sbx3ocBuildConfig, MsbocBuildConfig],
+            build_subparsers,
+            build_parent,
+        ),
+        (
+            [
+                SbxocPrepareConfig,
+                SbxoldocPrepareConfig,
+                Sbx3ocPrepareConfig,
+                MsbocPrepareConfig,
+            ],
+            prepare_subparsers,
+            prepare_parent,
+        ),
+        (
+            [
+                SbxocUnprepareConfig,
+                SbxoldocUnprepareConfig,
+                Sbx3ocUnprepareConfig,
+                MsbocUnprepareConfig,
+            ],
+            unprepare_subparsers,
+            unprepare_parent,
+        ),
     ]:
-        p = cls.create_argparser(subparsers=build_subparsers, parents=[build_parent])
-        cls.add_flags_to(p)
-    for cls in [
-        SbxocPrepareConfig,
-        SbxoldocPrepareConfig,
-        Sbx3ocPrepareConfig,
-        MsbocPrepareConfig,
-    ]:
-        p = cls.create_argparser(
-            subparsers=prepare_subparsers,
-            parents=[prepare_parent],
-        )
-        cls.add_flags_to(p)
-    for cls in [
-        SbxocUnprepareConfig,
-        SbxoldocUnprepareConfig,
-        Sbx3ocUnprepareConfig,
-        MsbocUnprepareConfig,
-    ]:
-        p = cls.create_argparser(
-            subparsers=unprepare_subparsers,
-            parents=[unprepare_parent],
-        )
-        cls.add_flags_to(p)
+        for cls in classes:
+            p = cls.create_argparser(subparsers=subparsers, parents=[parent])
+            cls.add_flags_to(p)
 
     return parser
 
