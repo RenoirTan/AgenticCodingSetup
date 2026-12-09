@@ -11,122 +11,28 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from subprocess import PIPE, STDOUT, Popen
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import yaml
 
-REPO_ROOT = Path(__file__).parent.absolute()
-LOGS_DIR = REPO_ROOT / "log"
-UNIVERSAL_DIR = REPO_ROOT / "universal"
-UNIVERSAL_CONFIG_DIR = UNIVERSAL_DIR / "config" / "v2" / ".agents"
-OPENCODE_DIR = REPO_ROOT / "opencode"
-OPENCODE_CONFIG_DIR = OPENCODE_DIR / "config" / "v2" / "opencode"
-
-UNIVERSAL_CONFIG_SRC = Path(UNIVERSAL_CONFIG_DIR)
-UNIVERSAL_CONFIG_DEST = Path("/home/agent/.agents")
-
-SBX3_UNIVERSAL_DIR = UNIVERSAL_DIR / "sbx3"
-SBX3_UNIVERSAL_KITS_DIR = SBX3_UNIVERSAL_DIR / "kits"
-SBX3_UNIVERSAL_BUILD_ARGS = SBX3_UNIVERSAL_DIR / "build-args.sbx3.yaml"
-SBX3_COREMIXIN_DIR = SBX3_UNIVERSAL_KITS_DIR / "core-mixin"
-SBX3_COREMIXIN_YAML = SBX3_COREMIXIN_DIR / "core-mixin.yaml"
-SBX3_DDGSMIXIN_DIR = SBX3_UNIVERSAL_KITS_DIR / "ddgs-mixin"
-SBX3_DDGSMIXIN_YAML = SBX3_DDGSMIXIN_DIR / "ddgs-mixin.yaml"
-
-SBX_OPENCODE_DIR = OPENCODE_DIR / "sbx"
-SBX_OPENCODE_KITS_DIR = SBX_OPENCODE_DIR / "kits"
-# SBX_OPENCODE_CONFIGS_DIR = SBX_OPENCODE_DIR / "config" / "v2"
-SBX_OPENCODE_KIT_SRC = SBX_OPENCODE_KITS_DIR / "opencode-kit-v2"
-SBX_OPENCODE_KIT_DEST = Path("/home/agent/sandbox/opencode/kit")
-SBX_OPENCODE_CONFIG_SRC = OPENCODE_CONFIG_DIR
-SBX_OPENCODE_CONFIG_DEST = Path("/home/agent/sandbox/opencode/config")
-# SBX_OPENCODE_CONFIG_DEST = Path("/home/agent/.config/opencode")
-SBX_OPENCODE_BUILD_ARGS = SBX_OPENCODE_DIR / "build-args.sbxoc.yaml"
-SBX_OPENCODE_COMPOSE = SBX_OPENCODE_DIR / "docker-compose.sbxoc.yaml"
-SBX_OPENCODE_BUILD_ENV = SBX_OPENCODE_DIR / ".env"
-SBX_OPENCODE_TEMPLATES_DIR = SBX_OPENCODE_DIR / "templates"
-
-SBX3_OPENCODE_DIR = OPENCODE_DIR / "sbx3"
-SBX3_OPENCODE_KITS_DIR = SBX3_OPENCODE_DIR / "kits"
-SBX3_OPENCODE_SET_DIR = SBX3_OPENCODE_KITS_DIR / "sbx3oc-set"
-SBX3_OPENCODE_SET_YAML = SBX3_OPENCODE_SET_DIR / "sbx3oc-set.yaml"
-SBX3_OPENCODE_BUILD_ARGS = SBX3_OPENCODE_DIR / "build-args.sbx3oc.yaml"
-
-MSB_OPENCODE_DIR = OPENCODE_DIR / "msb"
-MSB_OPENCODE_COMPOSE = MSB_OPENCODE_DIR / "docker-compose.msboc.yaml"
-MSB_OPENCODE_BUILD_ARGS = MSB_OPENCODE_DIR / "build-args.msboc.yaml"
-MSB_OPENCODE_BUILD_ENV = MSB_OPENCODE_DIR / ".env"
-MSB_OPENCODE_TEMPLATES_DIR = MSB_OPENCODE_DIR / "templates"
-MSB_OPENCODE_CONFIG_SRC = OPENCODE_CONFIG_DIR
+if TYPE_CHECKING:
+    from _typeshed import SupportsWrite
 
 
-def _setup_logging() -> logging.Logger:
-    logger = logging.getLogger(__name__)
-    logger.setLevel(logging.DEBUG)
-    log_formatter = logging.Formatter(
-        "%(asctime)s [%(threadName)-12.12s] [%(levelname)-5.5s]  %(message)s"
-    )
+def print_all_std(
+    *values: object,
+    sep: str | None = " ",
+    end: str | None = "\n",
+    file: SupportsWrite[str] | None = None,
+    alt_file: SupportsWrite[str] | None = None,
+    flush: Literal[False] = False,
+):
+    def p(file):
+        print(*values, sep=sep, end=end, file=file, flush=flush)
 
-    console_handler = logging.StreamHandler()
-    console_handler.setFormatter(log_formatter)
-    console_handler.setLevel(logging.INFO)
-    logger.addHandler(console_handler)
-
-    try:
-        LOGS_DIR.mkdir(parents=True, exist_ok=True)
-    except Exception:
-        logger.warning("Could not make logs dir", exc_info=True)
-    else:
-        try:
-            file_handler = logging.FileHandler(
-                LOGS_DIR / f"{datetime.now(tz=UTC).isoformat()}.log"
-            )
-            file_handler.setFormatter(log_formatter)
-            file_handler.setLevel(logging.DEBUG)
-            logger.addHandler(file_handler)
-        except Exception:
-            logger.warning("Could not create log file", exc_info=True)
-
-    return logger
-
-
-logger = _setup_logging()
-
-
-class AcsSetup(StrEnum):
-    SBX_OPENCODE = "sbx_opencode"
-    SBX3 = "sbx3"
-    SBX3_OPENCODE = "sbx3_opencode"
-    MSB_OPENCODE = "msb_opencode"
-
-
-ACS_SETUP_ALIASES: dict[AcsSetup, set[str]] = {
-    AcsSetup.SBX_OPENCODE: {
-        str(AcsSetup.SBX_OPENCODE),
-        "sbxoc",
-    },
-    AcsSetup.SBX3: {
-        str(AcsSetup.SBX3),
-    },
-    AcsSetup.SBX3_OPENCODE: {
-        str(AcsSetup.SBX3_OPENCODE),
-        "sbx3oc",
-    },
-    AcsSetup.MSB_OPENCODE: {
-        str(AcsSetup.MSB_OPENCODE),
-        "msboc",
-    },
-}
-
-ACS_SETUP_ALIASES_REV: dict[str, AcsSetup] = {
-    a: k for k, v in ACS_SETUP_ALIASES.items() for a in v
-}
-
-
-class AcsCommand(StrEnum):
-    PREPARE = "prepare"
-    UNPREPARE = "unprepare"
-    BUILD = "build"
+    p(file)
+    if not sys.stdout.isatty():
+        p(alt_file or sys.stderr)
 
 
 @dataclass
@@ -203,6 +109,141 @@ class AcsDirLink:
 
     def as_msb_mount_str(self) -> str:
         return self.as_mount_str("rw")
+
+
+REPO_ROOT = Path(__file__).parent.absolute()
+LOGS_DIR = REPO_ROOT / "log"
+UNIVERSAL_DIR = REPO_ROOT / "universal"
+UNIVERSAL_CONFIG_DIR = UNIVERSAL_DIR / "config" / "v2" / ".agents"
+OPENCODE_DIR = REPO_ROOT / "opencode"
+OPENCODE_CONFIG_DIR = OPENCODE_DIR / "config" / "v2" / "opencode"
+
+UNIVERSAL_CONFIG_SRC = Path(UNIVERSAL_CONFIG_DIR)
+UNIVERSAL_CONFIG_DEST = Path("/home/agent/.agents")
+UNIVERSAL_CONFIG_LINK = AcsDirLink(
+    src=str(UNIVERSAL_CONFIG_SRC),
+    dest=str(UNIVERSAL_CONFIG_DEST),
+)
+
+SBX3_UNIVERSAL_DIR = UNIVERSAL_DIR / "sbx3"
+SBX3_UNIVERSAL_KITS_DIR = SBX3_UNIVERSAL_DIR / "kits"
+SBX3_UNIVERSAL_BUILD_ARGS = SBX3_UNIVERSAL_DIR / "build-args.sbx3.yaml"
+SBX3_COREMIXIN_DIR = SBX3_UNIVERSAL_KITS_DIR / "core-mixin"
+SBX3_COREMIXIN_YAML = SBX3_COREMIXIN_DIR / "core-mixin.yaml"
+SBX3_DDGSMIXIN_DIR = SBX3_UNIVERSAL_KITS_DIR / "ddgs-mixin"
+SBX3_DDGSMIXIN_YAML = SBX3_DDGSMIXIN_DIR / "ddgs-mixin.yaml"
+
+SBX_OPENCODE_DIR = OPENCODE_DIR / "sbx"
+SBX_OPENCODE_KITS_DIR = SBX_OPENCODE_DIR / "kits"
+# SBX_OPENCODE_CONFIGS_DIR = SBX_OPENCODE_DIR / "config" / "v2"
+SBX_OPENCODE_KIT_SRC = SBX_OPENCODE_KITS_DIR / "opencode-kit-v2"
+SBX_OPENCODE_KIT_DEST = Path("/home/agent/sandbox/opencode/kit")
+SBX_OPENCODE_KIT_LINK = AcsDirLink(
+    src=str(SBX_OPENCODE_KIT_SRC),
+    dest=str(SBX_OPENCODE_KIT_DEST),
+)
+SBX_OPENCODE_CONFIG_SRC = OPENCODE_CONFIG_DIR
+SBX_OPENCODE_CONFIG_DEST = Path("/home/agent/sandbox/opencode/config")
+# SBX_OPENCODE_CONFIG_DEST = Path("/home/agent/.config/opencode")
+SBX_OPENCODE_CONFIG_LINK = AcsDirLink(
+    src=str(SBX_OPENCODE_CONFIG_SRC),
+    dest=str(SBX_OPENCODE_CONFIG_DEST),
+)
+SBX_OPENCODE_BUILD_ARGS = SBX_OPENCODE_DIR / "build-args.sbxoc.yaml"
+SBX_OPENCODE_COMPOSE = SBX_OPENCODE_DIR / "docker-compose.sbxoc.yaml"
+SBX_OPENCODE_BUILD_ENV = SBX_OPENCODE_DIR / ".env"
+SBX_OPENCODE_TEMPLATES_DIR = SBX_OPENCODE_DIR / "templates"
+SBX_OPENCODE_COMMON_LINKS = [
+    SBX_OPENCODE_KIT_LINK,
+    SBX_OPENCODE_CONFIG_LINK,
+    UNIVERSAL_CONFIG_LINK,
+]
+
+SBX3_OPENCODE_DIR = OPENCODE_DIR / "sbx3"
+SBX3_OPENCODE_KITS_DIR = SBX3_OPENCODE_DIR / "kits"
+SBX3_OPENCODE_SET_DIR = SBX3_OPENCODE_KITS_DIR / "sbx3oc-set"
+SBX3_OPENCODE_SET_YAML = SBX3_OPENCODE_SET_DIR / "sbx3oc-set.yaml"
+SBX3_OPENCODE_BUILD_ARGS = SBX3_OPENCODE_DIR / "build-args.sbx3oc.yaml"
+SBX3_OPENCODE_COMMON_LINKS = [
+    SBX_OPENCODE_CONFIG_LINK,
+    UNIVERSAL_CONFIG_LINK,
+]
+
+MSB_OPENCODE_DIR = OPENCODE_DIR / "msb"
+MSB_OPENCODE_COMPOSE = MSB_OPENCODE_DIR / "docker-compose.msboc.yaml"
+MSB_OPENCODE_BUILD_ARGS = MSB_OPENCODE_DIR / "build-args.msboc.yaml"
+MSB_OPENCODE_BUILD_ENV = MSB_OPENCODE_DIR / ".env"
+MSB_OPENCODE_TEMPLATES_DIR = MSB_OPENCODE_DIR / "templates"
+MSB_OPENCODE_CONFIG_SRC = OPENCODE_CONFIG_DIR
+
+
+def _setup_logging() -> logging.Logger:
+    logger = logging.getLogger(__name__)
+    logger.setLevel(logging.DEBUG)
+    log_formatter = logging.Formatter(
+        "%(asctime)s [%(threadName)-12.12s] [%(levelname)-5.5s]  %(message)s"
+    )
+
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(log_formatter)
+    console_handler.setLevel(logging.INFO)
+    logger.addHandler(console_handler)
+
+    try:
+        LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        logger.warning("Could not make logs dir", exc_info=True)
+    else:
+        try:
+            file_handler = logging.FileHandler(
+                LOGS_DIR / f"{datetime.now(tz=UTC).isoformat()}.log"
+            )
+            file_handler.setFormatter(log_formatter)
+            file_handler.setLevel(logging.DEBUG)
+            logger.addHandler(file_handler)
+        except Exception:
+            logger.warning("Could not create log file", exc_info=True)
+
+    return logger
+
+
+logger = _setup_logging()
+
+
+class AcsSetup(StrEnum):
+    SBX_OPENCODE = "sbx_opencode"
+    SBX3 = "sbx3"
+    SBX3_OPENCODE = "sbx3_opencode"
+    MSB_OPENCODE = "msb_opencode"
+
+
+ACS_SETUP_ALIASES: dict[AcsSetup, set[str]] = {
+    AcsSetup.SBX_OPENCODE: {
+        str(AcsSetup.SBX_OPENCODE),
+        "sbxoc",
+    },
+    AcsSetup.SBX3: {
+        str(AcsSetup.SBX3),
+    },
+    AcsSetup.SBX3_OPENCODE: {
+        str(AcsSetup.SBX3_OPENCODE),
+        "sbx3oc",
+    },
+    AcsSetup.MSB_OPENCODE: {
+        str(AcsSetup.MSB_OPENCODE),
+        "msboc",
+    },
+}
+
+ACS_SETUP_ALIASES_REV: dict[str, AcsSetup] = {
+    a: k for k, v in ACS_SETUP_ALIASES.items() for a in v
+}
+
+
+class AcsCommand(StrEnum):
+    PREPARE = "prepare"
+    UNPREPARE = "unprepare"
+    BUILD = "build"
 
 
 @dataclass
@@ -297,32 +338,22 @@ def prepare_sbxoc(config: AcsCmdConfig):
     logger.info("Preparing docker sbx opencode")
     dir_links = AcsDirLink.parse_dir_links(config.dirs)
     logger.info("Linking opencode config")
-    AcsDirLink(
-        src=str(SBX_OPENCODE_KIT_SRC),
-        dest=str(SBX_OPENCODE_KIT_DEST),
-    ).link(pretend=config.pretend)
-    AcsDirLink(
-        src=str(SBX_OPENCODE_CONFIG_SRC),
-        dest=str(SBX_OPENCODE_CONFIG_DEST),
-    ).link(pretend=config.pretend)
-    AcsDirLink(
-        src=str(UNIVERSAL_CONFIG_SRC),
-        dest=str(UNIVERSAL_CONFIG_DEST),
-    ).link(pretend=config.pretend)
+    for link in SBX_OPENCODE_COMMON_LINKS:
+        link.link(pretend=config.pretend)
     logger.info("Linking additional directories")
     for d in dir_links:
         d.link(pretend=config.pretend)
 
     unprepare_shcmd = list(sys.argv)
     unprepare_shcmd[sys.argv.index(str(AcsCommand.PREPARE))] = str(AcsCommand.UNPREPARE)
-    unprepare_shlex = shlex.join(map(shlex.quote, unprepare_shcmd))
+    unprepare_shlex = shlex.join(unprepare_shcmd)
 
     create_shcmd = ["sbx", "create", "opencode", "--kit", str(SBX_OPENCODE_KIT_DEST)]
     for d in dir_links:
         create_shcmd.append(str(d.dest_path))
     create_shcmd.append(str(SBX_OPENCODE_CONFIG_DEST))
     create_shcmd.append(str(UNIVERSAL_CONFIG_DEST))
-    create_shlex = shlex.join(map(shlex.quote, create_shcmd))
+    create_shlex = shlex.join(create_shcmd)
 
     output = f"""# You may find the following commands helpful
 # To source these command variables, do source <(./acs.py ...)
@@ -337,23 +368,15 @@ acs_unprepare() {{
 acs_create() {{
   {create_shlex} $@
 }}"""
-    print(output)
-    if not sys.stdout.isatty():
-        print(output, file=sys.stderr)
+    print_all_std(output)
 
 
 def prepare_sbx3oc(config: AcsCmdConfig):
     logger.info("Preparing docker sbx3 opencode")
     dir_links = AcsDirLink.parse_dir_links(config.dirs)
     logger.info("Linking opencode config")
-    AcsDirLink(
-        src=str(SBX_OPENCODE_CONFIG_SRC),
-        dest=str(SBX_OPENCODE_CONFIG_DEST),
-    ).link(pretend=config.pretend)
-    AcsDirLink(
-        src=str(UNIVERSAL_CONFIG_SRC),
-        dest=str(UNIVERSAL_CONFIG_DEST),
-    ).link(pretend=config.pretend)
+    for link in SBX3_OPENCODE_COMMON_LINKS:
+        link.link(pretend=config.pretend)
     logger.info("Linking additional directories")
     for d in dir_links:
         d.link(pretend=config.pretend)
@@ -362,26 +385,14 @@ def prepare_sbx3oc(config: AcsCmdConfig):
     unprepare_shcmd[sys.argv.index(str(AcsCommand.PREPARE))] = str(AcsCommand.UNPREPARE)
     unprepare_shlex = shlex.join(map(shlex.quote, unprepare_shcmd))
 
-    create_shcmd = [
-        "sbx",
-        "create",
-        "sbx/opencode:2.3.0",
-        "--name",
-        "my-sandbox",
-    ]
+    create_shcmd = ["sbx", "create", "sbx/opencode:2.3.0", "--name", "my-sandbox"]
     for d in dir_links:
         create_shcmd.append(str(d.dest_path))
     create_shcmd.append(str(SBX_OPENCODE_CONFIG_DEST))
     create_shcmd.append(str(UNIVERSAL_CONFIG_DEST))
-    create_shlex = shlex.join(map(shlex.quote, create_shcmd))
+    create_shlex = shlex.join(create_shcmd)
 
-    addkit_shcmd = [
-        "sbx",
-        "kit",
-        "add",
-        "my-sandbox",
-        str(SBX3_OPENCODE_SET_DIR),
-    ]
+    addkit_shcmd = ["sbx", "kit", "add", "my-sandbox", str(SBX3_OPENCODE_SET_DIR)]
     addkit_shlex = shlex.join(addkit_shcmd)
 
     # TODO: allow acs_create to separate additional args for create and addkit
@@ -399,9 +410,7 @@ acs_create() {{
   {create_shlex}
   {addkit_shlex}
 }}"""
-    print(output)
-    if not sys.stdout.isatty():
-        print(output, file=sys.stderr)
+    print_all_std(output)
 
 
 def prepare_msboc(config: AcsCmdConfig):
@@ -438,9 +447,7 @@ acs_create() {{
 acs_exec() {{
   msb exec -t {container_name} -- opencode "$@"
 }}"""
-    print(output)
-    if not sys.stdout.isatty():
-        print(output, file=sys.stderr)
+    print_all_std(output)
 
 
 def unprepare_sbxoc(config: AcsCmdConfig):
@@ -448,14 +455,8 @@ def unprepare_sbxoc(config: AcsCmdConfig):
     dir_links = AcsDirLink.parse_dir_links(config.dirs)
     if config.unlink_config:
         logger.info("Unlinking opencode config")
-        AcsDirLink(
-            src=str(SBX_OPENCODE_KIT_SRC),
-            dest=str(SBX_OPENCODE_KIT_DEST),
-        ).unlink(pretend=config.pretend)
-        AcsDirLink(
-            src=str(SBX_OPENCODE_CONFIG_SRC),
-            dest=str(SBX_OPENCODE_CONFIG_DEST),
-        ).unlink(pretend=config.pretend)
+        for link in SBX_OPENCODE_COMMON_LINKS:
+            link.unlink(pretend=config.pretend)
     logger.info("Unlinking additional directories")
     for d in dir_links:
         d.unlink(pretend=config.pretend)
@@ -466,10 +467,8 @@ def unprepare_sbx3oc(config: AcsCmdConfig):
     dir_links = AcsDirLink.parse_dir_links(config.dirs)
     if config.unlink_config:
         logger.info("Unlinking opencode config")
-        AcsDirLink(
-            src=str(SBX_OPENCODE_CONFIG_SRC),
-            dest=str(SBX_OPENCODE_CONFIG_DEST),
-        ).unlink(pretend=config.pretend)
+        for link in SBX3_OPENCODE_COMMON_LINKS:
+            link.unlink(pretend=config.pretend)
     logger.info("Unlinking additional directories")
     for d in dir_links:
         d.unlink(pretend=config.pretend)
@@ -553,9 +552,7 @@ acs_create_custom_sandbox() {{
   sbx create --template {image_shname} opencode
 }}"""
 
-    print(output)
-    if not sys.stdout.isatty():
-        print(output, file=sys.stderr)
+    print_all_std(output)
 
 
 def build_sbx3(config: AcsCmdConfig):
@@ -644,9 +641,7 @@ acs_create_sandbox() {{
     sbx create shell --kit {shlex.quote(core_image_name)} --kit {shlex.quote(ddgs_image_name)} "$@"
 }}"""
 
-    print(output)
-    if not sys.stdout.isatty():
-        print(output, file=sys.stderr)
+    print_all_std(output)
 
 
 def build_sbx3oc(config: AcsCmdConfig):
@@ -689,9 +684,7 @@ acs_create_sandbox() {{
     sbx create opencode --kit {set_image_shname} "$@"
 }}"""
 
-    print(output)
-    if not sys.stdout.isatty():
-        print(output, file=sys.stderr)
+    print_all_std(output)
 
 
 def build_msboc(config: AcsCmdConfig):
@@ -763,10 +756,7 @@ acs_save_image() {{
 acs_load_image() {{
   msb load --input {template_shpath}
 }}"""
-
-    print(output)
-    if not sys.stdout.isatty():
-        print(output, file=sys.stderr)
+    print_all_std(output)
 
 
 def prepare(config: AcsCmdConfig):
