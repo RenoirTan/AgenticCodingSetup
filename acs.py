@@ -691,23 +691,7 @@ class SbxoldocBuildAction(SbxocBuildAction):
         logger.info(f"Building sbxoc:{tag or 'latest'}")
 
         os.chdir(SBXOLD_OPENCODE_DIR)
-        with SBXOLD_OPENCODE_BUILD_ARGS.open("r") as baf:
-            logger.debug(f"Opening {SBXOLD_OPENCODE_BUILD_ARGS}")
-            build_args = yaml.load(baf, Loader=yaml.CLoader)
-        ba_configs = build_args.get("configs")
-        if type(ba_configs) is not list:
-            raise ValueError(f"Bad {SBXOLD_OPENCODE_BUILD_ARGS}")
-        build_config = None
-        if tag:
-            for bc in ba_configs:
-                if bc["tag"] == tag:
-                    build_config = bc
-                    break
-        else:
-            build_config = ba_configs[-1]
-        if build_config is None:
-            raise ValueError(f"Could not find sbxoc:{tag}")
-        logger.debug(f"Found config for {build_config['tag']}")
+        build_config = _load_build_config(SBXOLD_OPENCODE_BUILD_ARGS, tag, "sbxoc")
         build_env = [
             f"{k}={shlex.quote(v)}\n" for k, v in build_config["environment"].items()
         ]
@@ -826,23 +810,7 @@ class MsbocBuildAction(BaseBuildAction):
         tag = self.config.tag
         logger.info(f"Building msboc:{tag or 'latest'}")
         os.chdir(MSB_OPENCODE_DIR)
-        with MSB_OPENCODE_BUILD_ARGS.open("r") as baf:
-            logger.debug(f"Opening {MSB_OPENCODE_BUILD_ARGS}")
-            build_args = yaml.load(baf, Loader=yaml.CLoader)
-        ba_configs = build_args.get("configs")
-        if type(ba_configs) is not list:
-            raise ValueError(f"Bad {MSB_OPENCODE_BUILD_ARGS}")
-        build_config = None
-        if tag:
-            for bc in ba_configs:
-                if bc["tag"] == tag:
-                    build_config = bc
-                    break
-        else:
-            build_config = ba_configs[-1]
-        if build_config is None:
-            raise ValueError(f"Could not find msboc:{tag}")
-        logger.debug(f"Found config for {build_config['tag']}")
+        build_config = _load_build_config(MSB_OPENCODE_BUILD_ARGS, tag, "msboc")
         build_env = [
             f"{k}={shlex.quote(v)}\n" for k, v in build_config["environment"].items()
         ]
@@ -958,22 +926,7 @@ class Sbx3ocPrepareAction(SbxocPrepareAction):
 
     def _resolve_kit_args(self) -> list[str]:
         tag = self.config.tag
-        with SBX3_UNIVERSAL_BUILD_ARGS.open("r") as baf:
-            build_args = yaml.load(baf, Loader=yaml.CLoader)
-        ba_configs = build_args.get("configs")
-        if type(ba_configs) is not list:
-            raise ValueError(f"Bad {SBX3_UNIVERSAL_BUILD_ARGS}")
-        build_config = None
-        if tag:
-            for bc in ba_configs:
-                if bc["tag"] == tag:
-                    build_config = bc
-                    break
-        else:
-            build_config = ba_configs[-1]
-        if build_config is None:
-            raise ValueError(f"Could not find sbx3:{tag}")
-        logger.debug(f"Found config for {build_config['tag']}")
+        build_config = _load_build_config(SBX3_UNIVERSAL_BUILD_ARGS, tag, "sbx3")
         core_tag = build_config["environment"]["CORE_TAG"]
         ddgs_tag = build_config["environment"]["DDGS_TAG"]
         return ["--kit-arg", f"coreTag={core_tag}", "--kit-arg", f"ddgsTag={ddgs_tag}"]
@@ -1112,26 +1065,26 @@ class MsbocUnprepareAction(BaseUnprepareAction):
         logger.warning("Unpreparing microsandbox opencode is not implemented")
 
 
-def build_sbx3_common(tag: str | None = None):
-    logger.info(f"Building sbx3:{tag or 'latest'}")
-    with SBX3_UNIVERSAL_BUILD_ARGS.open("r") as baf:
-        logger.debug(f"Opening {SBX3_UNIVERSAL_BUILD_ARGS}")
+def _load_build_config(path: Path, tag: str | None, label: str) -> dict[str, Any]:
+    with path.open("r") as baf:
+        logger.debug(f"Opening {path}")
         build_args = yaml.load(baf, Loader=yaml.CLoader)
     ba_configs = build_args.get("configs")
     if type(ba_configs) is not list:
-        raise ValueError(f"Bad {SBX3_UNIVERSAL_BUILD_ARGS}")
-    build_config = None
+        raise ValueError(f"Bad {path}")
     if tag:
-        for bc in ba_configs:
-            if bc["tag"] == tag:
-                build_config = bc
-                break
+        build_config = next((bc for bc in ba_configs if bc["tag"] == tag), None)
     else:
         build_config = ba_configs[-1]
     if build_config is None:
-        raise ValueError(f"Could not find sbx3:{tag}")
+        raise ValueError(f"Could not find {label}:{tag}")
     logger.debug(f"Found config for {build_config['tag']}")
+    return build_config
 
+
+def build_sbx3_common(tag: str | None = None):
+    logger.info(f"Building sbx3:{tag or 'latest'}")
+    build_config = _load_build_config(SBX3_UNIVERSAL_BUILD_ARGS, tag, "sbx3")
     build_environment = build_config["environment"]
 
     ddgs_image_name = f"docker.io/renoirtan/ddgs-mixin:{build_environment['DDGS_TAG']}"

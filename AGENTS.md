@@ -4,11 +4,6 @@
 
 Behavior-preserving refactor of `acs.py`. No docstrings. Do not change observable behavior (including log messages and emitted `.env` content) except where noted.
 
-### 1. Extract the tag-lookup block (4 copies)
-- `SbxoldocBuildAction.do` (~696-709), `MsbocBuildAction.do` (~831-844), `Sbx3ocPrepareAction._resolve_kit_args` (~961-976), `build_sbx3_common` (~1119-1133).
-- Helper takes the YAML path and a label so the existing `Bad {path}` / `Could not find {label}:{tag}` messages are unchanged.
-- Keep the no-tag behavior: pick `configs[-1]`, not the first.
-
 ### 2. Extract the docker Popen/stream/wait/check block (4 copies)
 - (~732-741), (~867-876), (~1155-1164), (~1183-1192).
 - Parameterize the "No output from …" and `ChildProcessError` strings (`docker build` vs `docker buildx build`).
@@ -42,3 +37,7 @@ Behavior-preserving refactor of `acs.py`. No docstrings. Do not change observabl
 ## Explicitly excluded
 
 - Item 6 (flattening the `to_action` delegation chains) was rejected.
+
+## Completed
+
+- Item 1: tag-lookup block extracted to `_load_build_config(path, tag, label)`, used by both build actions, `_resolve_kit_args`, and `build_sbx3_common`. No-tag case still picks `configs[-1]`.
