@@ -14,7 +14,7 @@ Due to sbx's current instability (I have had to rewrite ./acs.py several times o
 
 It has utterly insane quirks like:
 
-1. Cannot mount directories to a different path inside the sandbox.
+1. Cannot mount host directories to a different path inside the sandbox.
     1. For example, `/home/user/project` on the host can only be mounted to `/home/user/project` in the sandbox. In order to "mount" to a different location, I had to resort to creating symlinks to the intended directory `/home/agent/projects/project -> /home/user/project`. This is the implementation in `acs`.
 2. In order to add mixin kits to an existing sandbox, the sandbox's name must be completely lowercase.
 

@@ -1,22 +1,57 @@
 # AGENTS.md
 
-## Do NOT change (would alter behavior)
+## Project
 
-- `dest_path.exists()` in `AcsDirLink.link`/`unlink` (~79, ~95) is false for broken symlinks; fixing it changes behavior.
-- `AcsDirLink.parse_dir` (~52-66): different key sets per branch; do not simplify to `zip`.
+`acs.py` is a single-file CLI that prepares a host and builds images for running
+coding agents inside local sandboxes: Docker `sbx` (kits v1/v2 and v3) and
+Microsandbox. OpenCode is currently the only harness with a setup in this repo,
+but the CLI is not tied to it — the `opencode/` tree holds that harness's kits and
+configs. `README.md` explains the motivation and platform quirks;
+`opencode/README.md` covers current usage.
 
-## Explicitly excluded
+## Layout
 
-- Item 6 (flattening the `to_action` delegation chains) was rejected.
+- `acs.py` — the entire CLI.
+- `opencode/sbxold/` — kits v1/v2: `build-args.sbxoc.yaml`, compose file, Dockerfiles, templates.
+- `opencode/sbx3/` — kits v3: `build-args.sbx3oc.yaml`; kit source in `kits/sbx3oc-set/`.
+- `opencode/msb/` — Microsandbox: `build-args.msboc.yaml`, compose file, Dockerfiles, templates.
+- `universal/` — harness-agnostic pieces: `sbx3/` core/ddgs mixins and `config/v2/.agents`, linked to `/home/agent/.agents`.
+- `log/` — per-run logs (gitignored).
 
-## Completed
+## Running
 
-- Item 1: tag-lookup block extracted to `_load_build_config(path, tag, label)`, used by both build actions, `_resolve_kit_args`, and `build_sbx3_common`. No-tag case still picks `configs[-1]`.
-- Item 2: docker Popen/stream/wait/check block extracted to `_run_build(cmd, what)`, used by both compose builds (`"docker build"`) and both buildx builds (`"docker buildx build"`).
-- Item 3: `.env` writer split into generic `_write_env_file(path, build_env, tag, version_key)` plus schema-aware `_write_build_env_from_config(path, build_config, version_key)`, used with `SBXOC_VERSION` / `MBSOC_VERSION`. `DOCKERFILE` is injected into the env dict, so it still precedes the version line (msb ordering changed; semantically irrelevant).
-- Item 4: the three argparser loops in `_make_argparser` collapsed into one loop over `(classes, subparsers, parent)` tuples.
-- Item 5: prepare link loops use `_link_all`; unprepare unlink loops use `_unlink_all`. `SbxocUnprepareAction` now holds the shared `do()`, with `COMMON_LINKS` / `LABEL` set by `SbxoldocUnprepareAction` and `Sbx3ocUnprepareAction`.
-- Item 7: `if dir_links`, `mount_flags` via `"".join(...)`, dropped the no-op `unprepare_shcmd[...]` assignment in sbxold prepare, and `shlex.join(map(shlex.quote, ...))` -> `shlex.join(...)` in `_run_build` and sbx3 unprepare's `unprepare_shlex`. The dead sample inside the `Sbx3ocBuildAction.do` triple-quoted comment was left as-is.
-- Fix: sbxold prepare now substitutes `BaseUnprepareConfig.NAME`, so the generated `acs_unprepare` actually unprepares (matches sbx3).
-- Feature: `unprepare sbxoc|sbxoldoc|sbx3oc --remove-broken-symlinks` removes acs-owned broken symlinks; without the flag they are still skipped with a warning. Broken symlinks pointing elsewhere raise `FileExistsError`.
-- Moved `--unlink-config` from `BaseUnprepareConfig` to `SbxocUnprepareConfig` (and descendants), so `unprepare msboc` no longer accepts it. Name unchanged.
+```sh
+uv run python acs.py --help
+uv run python acs.py {build,prepare,unprepare} {sbxoc,sbxoldoc,sbx3oc,msboc} [flags]
+```
+
+- `-n/--dry-run` — log actions without touching the filesystem or Docker.
+- `-t/--tag` — pick a `configs` entry from the relevant `build-args.*.yaml`; defaults to the last entry.
+- `-d/--dir src[:dest[:ro|rw]]` — repeatable additional directory link; one component means `src == dest`.
+- `-U/--unlink-config` and `--remove-broken-symlinks` — Docker-sbx `unprepare` only.
+- Needs Python >= 3.14 and `pyyaml`. `uv` is the intended runner. Docker / `sbx` / `msb` are only needed for real builds and sandbox creation.
+
+## Code structure
+
+- `*Config` dataclasses: one per `{command, setup}` pair, hold parsed args, and return an action via `to_action()`.
+- `*Action` dataclasses: `do()` performs the work; `do_all()` wraps it with `handle_exception` / `do_finally`.
+- `CONFIG_MATCHING` maps `command -> setup -> Config`; `_parse_namespace` selects and builds it.
+- `_make_argparser()` registers the top-level commands, then per-command setup subparsers, then per-class flags through `add_flags_to`.
+- `Base*Config` / `Base*Action` hold shared fields, flags, and behaviour; setup classes override only what differs.
+
+## Conventions
+
+- Dataclasses + Python 3.14 typing; class-level metadata uses `ClassVar` (`NAME`, `HELP`).
+- Log through the module `logger`. User-facing shell snippets go through `print_all_std`, which also writes to stderr when stdout is not a TTY.
+- Subprocess output is streamed line-by-line into `logger`; build helpers log the command before running it.
+- Keep edits behavior-preserving unless the task asks otherwise. No docstrings.
+- There is no test suite. Validate with `python -m py_compile acs.py`, `uv run python acs.py --help`, and `-n` dry runs.
+
+## Gotchas
+
+- Do not simplify `AcsDirLink.parse_dir` to a bare `zip`: the 1-part form duplicates `src` into `dest`, and more than 3 parts must raise `ValueError`.
+- `AcsDirLink.link` / `unlink` compare resolved paths and refuse to touch anything that is not the expected symlink. Broken symlinks are skipped unless `--remove-broken-symlinks` is passed.
+- Symlinks exist because `sbx` cannot remap host mount paths inside the sandbox.
+- `build-args.*.yaml` has an ordered `configs` list; tags name both the selected config and the image version.
+- `.env` files are generated during build and gitignored; the compose files consume them.
+- `--unlink-config` lives on `SbxocUnprepareConfig` and descendants, not on the Microsandbox config.
