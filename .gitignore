@@ -1,5 +1,5 @@
 log/*
-**/sbx/templates/*
+**/sbxold/templates/*
 **/msb/templates/*
 **/.env
 **/.config/opencode/*

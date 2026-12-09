@@ -134,15 +134,6 @@ SBX3_COREMIXIN_YAML = SBX3_COREMIXIN_DIR / "core-mixin.yaml"
 SBX3_DDGSMIXIN_DIR = SBX3_UNIVERSAL_KITS_DIR / "ddgs-mixin"
 SBX3_DDGSMIXIN_YAML = SBX3_DDGSMIXIN_DIR / "ddgs-mixin.yaml"
 
-SBX_OPENCODE_DIR = OPENCODE_DIR / "sbx"
-SBX_OPENCODE_KITS_DIR = SBX_OPENCODE_DIR / "kits"
-# SBX_OPENCODE_CONFIGS_DIR = SBX_OPENCODE_DIR / "config" / "v2"
-SBX_OPENCODE_KIT_SRC = SBX_OPENCODE_KITS_DIR / "opencode-kit-v2"
-SBX_OPENCODE_KIT_DEST = Path("/home/agent/sandbox/opencode/kit")
-SBX_OPENCODE_KIT_LINK = AcsDirLink(
-    src=str(SBX_OPENCODE_KIT_SRC),
-    dest=str(SBX_OPENCODE_KIT_DEST),
-)
 SBX_OPENCODE_CONFIG_SRC = OPENCODE_CONFIG_DIR
 SBX_OPENCODE_CONFIG_DEST = Path("/home/agent/sandbox/opencode/config")
 # SBX_OPENCODE_CONFIG_DEST = Path("/home/agent/.config/opencode")
@@ -150,12 +141,22 @@ SBX_OPENCODE_CONFIG_LINK = AcsDirLink(
     src=str(SBX_OPENCODE_CONFIG_SRC),
     dest=str(SBX_OPENCODE_CONFIG_DEST),
 )
-SBX_OPENCODE_BUILD_ARGS = SBX_OPENCODE_DIR / "build-args.sbxoc.yaml"
-SBX_OPENCODE_COMPOSE = SBX_OPENCODE_DIR / "docker-compose.sbxoc.yaml"
-SBX_OPENCODE_BUILD_ENV = SBX_OPENCODE_DIR / ".env"
-SBX_OPENCODE_TEMPLATES_DIR = SBX_OPENCODE_DIR / "templates"
-SBX_OPENCODE_COMMON_LINKS = [
-    SBX_OPENCODE_KIT_LINK,
+
+SBXOLD_OPENCODE_DIR = OPENCODE_DIR / "sbxold"
+SBXOLD_OPENCODE_KITS_DIR = SBXOLD_OPENCODE_DIR / "kits"
+# SBXOLD_OPENCODE_CONFIGS_DIR = SBX_OPENCODE_DIR / "config" / "v2"
+SBXOLD_OPENCODE_KIT_SRC = SBXOLD_OPENCODE_KITS_DIR / "opencode-kit-v2"
+SBXOLD_OPENCODE_KIT_DEST = Path("/home/agent/sandbox/opencode/kit")
+SBXOLD_OPENCODE_KIT_LINK = AcsDirLink(
+    src=str(SBXOLD_OPENCODE_KIT_SRC),
+    dest=str(SBXOLD_OPENCODE_KIT_DEST),
+)
+SBXOLD_OPENCODE_BUILD_ARGS = SBXOLD_OPENCODE_DIR / "build-args.sbxoc.yaml"
+SBXOLD_OPENCODE_COMPOSE = SBXOLD_OPENCODE_DIR / "docker-compose.sbxoc.yaml"
+SBXOLD_OPENCODE_BUILD_ENV = SBXOLD_OPENCODE_DIR / ".env"
+SBXOLD_OPENCODE_TEMPLATES_DIR = SBXOLD_OPENCODE_DIR / "templates"
+SBXOLD_OPENCODE_COMMON_LINKS = [
+    SBXOLD_OPENCODE_KIT_LINK,
     SBX_OPENCODE_CONFIG_LINK,
     UNIVERSAL_CONFIG_LINK,
 ]
@@ -720,13 +721,13 @@ class SbxoldocBuildAction(SbxocBuildAction):
         tag = self.config.tag
         logger.info(f"Building sbxoc:{tag or 'latest'}")
 
-        os.chdir(SBX_OPENCODE_DIR)
-        with SBX_OPENCODE_BUILD_ARGS.open("r") as baf:
-            logger.debug(f"Opening {SBX_OPENCODE_BUILD_ARGS}")
+        os.chdir(SBXOLD_OPENCODE_DIR)
+        with SBXOLD_OPENCODE_BUILD_ARGS.open("r") as baf:
+            logger.debug(f"Opening {SBXOLD_OPENCODE_BUILD_ARGS}")
             build_args = yaml.load(baf, Loader=yaml.CLoader)
         ba_configs = build_args.get("configs")
         if type(ba_configs) is not list:
-            raise ValueError(f"Bad {SBX_OPENCODE_BUILD_ARGS}")
+            raise ValueError(f"Bad {SBXOLD_OPENCODE_BUILD_ARGS}")
         build_config = None
         if tag:
             for bc in ba_configs:
@@ -745,7 +746,7 @@ class SbxoldocBuildAction(SbxocBuildAction):
         if dockerfile is not None:
             build_env.append(f"DOCKERFILE={dockerfile}\n")
         build_env.append(f"SBXOC_VERSION={build_config['tag']}\n")
-        with SBX_OPENCODE_BUILD_ENV.open("w") as bef:
+        with SBXOLD_OPENCODE_BUILD_ENV.open("w") as bef:
             logger.info(f"Writing config for {build_config['tag']} in .env")
             bef.writelines(build_env)
 
@@ -753,9 +754,9 @@ class SbxoldocBuildAction(SbxocBuildAction):
             "docker",
             "compose",
             "-f",
-            str(SBX_OPENCODE_COMPOSE.absolute()),
+            str(SBXOLD_OPENCODE_COMPOSE.absolute()),
             "--env-file",
-            str(SBX_OPENCODE_BUILD_ENV.absolute()),
+            str(SBXOLD_OPENCODE_BUILD_ENV.absolute()),
             "build",
         ]
         logger.info(f"$ {shlex.join(map(shlex.quote, build_cmd))}")
@@ -772,7 +773,7 @@ class SbxoldocBuildAction(SbxocBuildAction):
 
         image_name = f"sbxoc:{build_config['tag']}"
         image_shname = shlex.quote(image_name)
-        template_path = SBX_OPENCODE_TEMPLATES_DIR / f"{image_name}.tar"
+        template_path = SBXOLD_OPENCODE_TEMPLATES_DIR / f"{image_name}.tar"
         template_shpath = shlex.quote(str(template_path))
         output = f"""# Run the following commands to export and use the image.
 
@@ -938,7 +939,7 @@ class SbxoldocPrepareAction(SbxocPrepareAction):
         logger.info("Preparing docker sbx opencode")
         dir_links = AcsDirLink.parse_dir_links(self.config.dirs)
         logger.info("Linking opencode config")
-        for link in SBX_OPENCODE_COMMON_LINKS:
+        for link in SBXOLD_OPENCODE_COMMON_LINKS:
             link.link(pretend=self.config.pretend)
         logger.info("Linking additional directories")
         for d in dir_links:
@@ -955,7 +956,7 @@ class SbxoldocPrepareAction(SbxocPrepareAction):
             "create",
             "opencode",
             "--kit",
-            str(SBX_OPENCODE_KIT_DEST),
+            str(SBXOLD_OPENCODE_KIT_DEST),
         ]
         for d in dir_links:
             create_shcmd.append(str(d.dest_path))
@@ -1082,7 +1083,7 @@ class SbxoldocUnprepareAction(SbxocUnprepareAction):
         dir_links = AcsDirLink.parse_dir_links(self.config.dirs)
         if self.config.unlink_config:
             logger.info("Unlinking opencode config")
-            for link in SBX_OPENCODE_COMMON_LINKS:
+            for link in SBXOLD_OPENCODE_COMMON_LINKS:
                 link.unlink(pretend=self.config.pretend)
         logger.info("Unlinking additional directories")
         for d in dir_links:
