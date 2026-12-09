@@ -838,12 +838,7 @@ class SbxoldocPrepareAction(SbxocPrepareAction):
         logger.info("Preparing docker sbx opencode")
         image_name = f"sbxoc:{self.config.tag}" if self.config.tag else "sbxoc"
         dir_links = AcsDirLink.parse_dir_links(self.config.dirs)
-        logger.info("Linking opencode config")
-        for link in SBXOLD_OPENCODE_COMMON_LINKS:
-            link.link(pretend=self.config.pretend)
-        logger.info("Linking additional directories")
-        for d in dir_links:
-            d.link(pretend=self.config.pretend)
+        _link_all(SBXOLD_OPENCODE_COMMON_LINKS, dir_links, self.config.pretend)
 
         unprepare_shcmd = list(sys.argv)
         unprepare_shcmd[sys.argv.index(str(BasePrepareConfig.NAME))] = str(
@@ -897,12 +892,7 @@ class Sbx3ocPrepareAction(SbxocPrepareAction):
         logger.info("Preparing docker sbx3 opencode")
         kit_args = self._resolve_kit_args()
         dir_links = AcsDirLink.parse_dir_links(self.config.dirs)
-        logger.info("Linking opencode config")
-        for link in SBX3_OPENCODE_COMMON_LINKS:
-            link.link(pretend=self.config.pretend)
-        logger.info("Linking additional directories")
-        for d in dir_links:
-            d.link(pretend=self.config.pretend)
+        _link_all(SBX3_OPENCODE_COMMON_LINKS, dir_links, self.config.pretend)
 
         unprepare_shcmd = list(sys.argv)
         unprepare_shcmd[sys.argv.index(str(BasePrepareConfig.NAME))] = (
@@ -986,37 +976,34 @@ acs_exec() {{
 class SbxocUnprepareAction(BaseUnprepareAction):
     config: SbxocUnprepareConfig
 
+    COMMON_LINKS: ClassVar[list[AcsDirLink]] = []
+    LABEL: ClassVar[str] = ""
+
+    def do(self) -> None:
+        logger.info(f"Unpreparing {self.LABEL}")
+        dir_links = AcsDirLink.parse_dir_links(self.config.dirs)
+        _unlink_all(
+            self.COMMON_LINKS,
+            dir_links,
+            self.config.pretend,
+            self.config.unlink_config,
+        )
+
 
 @dataclass(frozen=True)
 class SbxoldocUnprepareAction(SbxocUnprepareAction):
     config: SbxoldocUnprepareConfig
 
-    def do(self) -> None:
-        logger.info("Unpreparing docker sbx opencode")
-        dir_links = AcsDirLink.parse_dir_links(self.config.dirs)
-        if self.config.unlink_config:
-            logger.info("Unlinking opencode config")
-            for link in SBXOLD_OPENCODE_COMMON_LINKS:
-                link.unlink(pretend=self.config.pretend)
-        logger.info("Unlinking additional directories")
-        for d in dir_links:
-            d.unlink(pretend=self.config.pretend)
+    COMMON_LINKS: ClassVar[list[AcsDirLink]] = SBXOLD_OPENCODE_COMMON_LINKS
+    LABEL: ClassVar[str] = "docker sbx opencode"
 
 
 @dataclass(frozen=True)
 class Sbx3ocUnprepareAction(SbxocUnprepareAction):
     config: Sbx3ocUnprepareConfig
 
-    def do(self) -> None:
-        logger.info("Unpreparing docker sbx3 opencode")
-        dir_links = AcsDirLink.parse_dir_links(self.config.dirs)
-        if self.config.unlink_config:
-            logger.info("Unlinking opencode config")
-            for link in SBX3_OPENCODE_COMMON_LINKS:
-                link.unlink(pretend=self.config.pretend)
-        logger.info("Unlinking additional directories")
-        for d in dir_links:
-            d.unlink(pretend=self.config.pretend)
+    COMMON_LINKS: ClassVar[list[AcsDirLink]] = SBX3_OPENCODE_COMMON_LINKS
+    LABEL: ClassVar[str] = "docker sbx3 opencode"
 
 
 @dataclass(frozen=True)
@@ -1025,6 +1012,32 @@ class MsbocUnprepareAction(BaseUnprepareAction):
 
     def do(self) -> None:
         logger.warning("Unpreparing microsandbox opencode is not implemented")
+
+
+def _link_all(
+    links: Iterable[AcsDirLink], dir_links: Iterable[AcsDirLink], pretend: bool
+) -> None:
+    logger.info("Linking opencode config")
+    for link in links:
+        link.link(pretend=pretend)
+    logger.info("Linking additional directories")
+    for d in dir_links:
+        d.link(pretend=pretend)
+
+
+def _unlink_all(
+    links: Iterable[AcsDirLink],
+    dir_links: Iterable[AcsDirLink],
+    pretend: bool,
+    unlink_config: bool,
+) -> None:
+    if unlink_config:
+        logger.info("Unlinking opencode config")
+        for link in links:
+            link.unlink(pretend=pretend)
+    logger.info("Unlinking additional directories")
+    for d in dir_links:
+        d.unlink(pretend=pretend)
 
 
 def _load_build_config(path: Path, tag: str | None, label: str) -> dict[str, Any]:

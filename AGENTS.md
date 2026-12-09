@@ -4,11 +4,6 @@
 
 Behavior-preserving refactor of `acs.py`. No docstrings. Do not change observable behavior (including log messages and emitted `.env` content) except where noted.
 
-### 5. Unify link/unlink loops and unprepare actions
-- Prepare (~912-916) and (~986-990): one `_link_all(common_links, dir_links, pretend)`.
-- Unprepare (~1082-1088) and (~1098-1104): one `_unlink_all(...)`.
-- `SbxoldocUnprepareAction` and `Sbx3ocUnprepareAction` then differ only by log string and `COMMON_LINKS`; share a base `do()`.
-
 ### 7. Small cleanups (each one line)
 - (~1040) `if len(dir_links) >= 1` -> `if dir_links`.
 - (~1037-1039) build `mount_flags` with `"".join(f"\n    --mount-dir {d} \\" for d in dir_mounts)`.
@@ -32,3 +27,4 @@ Behavior-preserving refactor of `acs.py`. No docstrings. Do not change observabl
 - Item 2: docker Popen/stream/wait/check block extracted to `_run_build(cmd, what)`, used by both compose builds (`"docker build"`) and both buildx builds (`"docker buildx build"`).
 - Item 3: `.env` writer split into generic `_write_env_file(path, build_env, tag, version_key)` plus schema-aware `_write_build_env_from_config(path, build_config, version_key)`, used with `SBXOC_VERSION` / `MBSOC_VERSION`. `DOCKERFILE` is injected into the env dict, so it still precedes the version line (msb ordering changed; semantically irrelevant).
 - Item 4: the three argparser loops in `_make_argparser` collapsed into one loop over `(classes, subparsers, parent)` tuples.
+- Item 5: prepare link loops use `_link_all`; unprepare unlink loops use `_unlink_all`. `SbxocUnprepareAction` now holds the shared `do()`, with `COMMON_LINKS` / `LABEL` set by `SbxoldocUnprepareAction` and `Sbx3ocUnprepareAction`.
