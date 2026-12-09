@@ -7,7 +7,7 @@ description: My kit set for OpenCode on Docker Sandboxes
 
 args:
   coreTag:
-    default: "0.2.1"
+    default: "0.2.3"
     pattern: '.*'
     description: Core tag to use 
     buildArg: CORE_TAG

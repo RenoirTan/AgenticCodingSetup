@@ -459,7 +459,7 @@ class Sbx3ocBuildConfig(SbxocBuildConfig):
 
     @classmethod
     def from_sbxoc_config(cls, config: SbxocBuildConfig) -> Sbx3ocBuildConfig:
-        return cls(**vars(config))
+        return cls(**vars(config), build_sbx3_universal=True)
 
     def to_action(self) -> Sbx3ocBuildAction:
         return Sbx3ocBuildAction(self)
@@ -870,7 +870,7 @@ class MsbocBuildAction(BaseBuildAction):
                     build_config = bc
                     break
         else:
-            build_config = ba_configs[0]
+            build_config = ba_configs[-1]
         if build_config is None:
             raise ValueError(f"Could not find msboc:{tag}")
         logger.debug(f"Found config for {build_config['tag']}")
@@ -1129,7 +1129,7 @@ def build_sbx3_common(tag: str | None = None):
                 build_config = bc
                 break
     else:
-        build_config = ba_configs[0]
+        build_config = ba_configs[-1]
     if build_config is None:
         raise ValueError(f"Could not find sbx3:{tag}")
     logger.debug(f"Found config for {build_config['tag']}")
