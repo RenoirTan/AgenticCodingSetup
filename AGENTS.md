@@ -4,10 +4,6 @@
 
 Behavior-preserving refactor of `acs.py`. No docstrings. Do not change observable behavior (including log messages and emitted `.env` content) except where noted.
 
-### 2. Extract the docker Popen/stream/wait/check block (4 copies)
-- (~732-741), (~867-876), (~1155-1164), (~1183-1192).
-- Parameterize the "No output from …" and `ChildProcessError` strings (`docker build` vs `docker buildx build`).
-
 ### 3. Extract the `.env` writer (2 copies)
 - `SbxoldocBuildAction.do` (~711-720) and `MsbocBuildAction.do` (~846-855).
 - Parameterize the version key (`SBXOC_VERSION` vs `MBSOC_VERSION`).
@@ -41,3 +37,4 @@ Behavior-preserving refactor of `acs.py`. No docstrings. Do not change observabl
 ## Completed
 
 - Item 1: tag-lookup block extracted to `_load_build_config(path, tag, label)`, used by both build actions, `_resolve_kit_args`, and `build_sbx3_common`. No-tag case still picks `configs[-1]`.
+- Item 2: docker Popen/stream/wait/check block extracted to `_run_build(cmd, what)`, used by both compose builds (`"docker build"`) and both buildx builds (`"docker buildx build"`).

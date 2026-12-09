@@ -712,17 +712,7 @@ class SbxoldocBuildAction(SbxocBuildAction):
             str(SBXOLD_OPENCODE_BUILD_ENV.absolute()),
             "build",
         ]
-        logger.info(f"$ {shlex.join(map(shlex.quote, build_cmd))}")
-        build_process = Popen(build_cmd, stdout=PIPE, stderr=STDOUT)
-        if build_process.stdout:
-            for line in build_process.stdout:
-                logger.info(line.decode(encoding="utf-8").rstrip())
-        else:
-            logger.info("No output from docker build")
-        build_ret = build_process.wait()
-        if build_ret != 0:
-            raise ChildProcessError(f"docker build returned {build_ret}")
-        logger.info("Build successful")
+        _run_build(build_cmd, "docker build")
 
         image_name = f"sbxoc:{build_config['tag']}"
         image_shname = shlex.quote(image_name)
@@ -831,17 +821,7 @@ class MsbocBuildAction(BaseBuildAction):
             str(MSB_OPENCODE_BUILD_ENV.absolute()),
             "build",
         ]
-        logger.info(f"$ {shlex.join(map(shlex.quote, build_cmd))}")
-        build_process = Popen(build_cmd, stdout=PIPE, stderr=STDOUT)
-        if build_process.stdout:
-            for line in build_process.stdout:
-                logger.info(line.decode(encoding="utf-8").rstrip())
-        else:
-            logger.info("No output from docker build")
-        build_ret = build_process.wait()
-        if build_ret != 0:
-            raise ChildProcessError(f"docker build returned {build_ret}")
-        logger.info("Build successful")
+        _run_build(build_cmd, "docker build")
 
         image_name = f"msboc:{build_config['tag']}"
         image_shname = shlex.quote(image_name)
@@ -1082,6 +1062,20 @@ def _load_build_config(path: Path, tag: str | None, label: str) -> dict[str, Any
     return build_config
 
 
+def _run_build(cmd: list[str], what: str) -> None:
+    logger.info(f"$ {shlex.join(map(shlex.quote, cmd))}")
+    process = Popen(cmd, stdout=PIPE, stderr=STDOUT)
+    if process.stdout:
+        for line in process.stdout:
+            logger.info(line.decode(encoding="utf-8").rstrip())
+    else:
+        logger.info(f"No output from {what}")
+    ret = process.wait()
+    if ret != 0:
+        raise ChildProcessError(f"{what} returned {ret}")
+    logger.info("Build successful")
+
+
 def build_sbx3_common(tag: str | None = None):
     logger.info(f"Building sbx3:{tag or 'latest'}")
     build_config = _load_build_config(SBX3_UNIVERSAL_BUILD_ARGS, tag, "sbx3")
@@ -1104,17 +1098,7 @@ def build_sbx3_common(tag: str | None = None):
         "--build-arg",
         f"SHELL_TAG={build_environment['SHELL_TAG']}",
     ]
-    logger.info(f"$ {shlex.join(map(shlex.quote, ddgs_build_cmd))}")
-    ddgs_build_process = Popen(ddgs_build_cmd, stdout=PIPE, stderr=STDOUT)
-    if ddgs_build_process.stdout:
-        for line in ddgs_build_process.stdout:
-            logger.info(line.decode(encoding="utf-8").rstrip())
-    else:
-        logger.info("No output from docker buildx build")
-    ddgs_build_ret = ddgs_build_process.wait()
-    if ddgs_build_ret != 0:
-        raise ChildProcessError(f"docker buildx build returned {ddgs_build_ret}")
-    logger.info("Build successful")
+    _run_build(ddgs_build_cmd, "docker buildx build")
 
     core_image_name = f"docker.io/renoirtan/core-mixin:{build_environment['CORE_TAG']}"
     logger.info(f"Building renoirtan/core-mixin:{build_environment['CORE_TAG']}")
@@ -1132,17 +1116,7 @@ def build_sbx3_common(tag: str | None = None):
         "--build-arg",
         f"UV_TAG={build_environment['UV_TAG']}",
     ]
-    logger.info(f"$ {shlex.join(map(shlex.quote, core_build_cmd))}")
-    core_build_process = Popen(core_build_cmd, stdout=PIPE, stderr=STDOUT)
-    if core_build_process.stdout:
-        for line in core_build_process.stdout:
-            logger.info(line.decode(encoding="utf-8").rstrip())
-    else:
-        logger.info("No output from docker buildx build")
-    core_build_ret = core_build_process.wait()
-    if core_build_ret != 0:
-        raise ChildProcessError(f"docker buildx build returned {core_build_ret}")
-    logger.info("Build successful")
+    _run_build(core_build_cmd, "docker buildx build")
 
     output = f"""# Run the following commands to create an agent that uses the universal kits.
 
