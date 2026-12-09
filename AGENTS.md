@@ -1,20 +1,8 @@
 # AGENTS.md
 
-## Current tasks
-
-Behavior-preserving refactor of `acs.py`. No docstrings. Do not change observable behavior (including log messages and emitted `.env` content) except where noted.
-
-### 7. Small cleanups (each one line)
-- (~1040) `if len(dir_links) >= 1` -> `if dir_links`.
-- (~1037-1039) build `mount_flags` with `"".join(f"\n    --mount-dir {d} \\" for d in dir_mounts)`.
-- (~918-921) delete the no-op `unprepare_shcmd[...] = str(BasePrepareConfig.NAME)` assignment (writes `"prepare"` over `"prepare"`); output stays byte-identical.
-- (~731, ~796, ~866, ~1154, ~1182) `shlex.join(map(shlex.quote, cmd))` -> `shlex.join(cmd)`.
-  - Caveat: changes the logged command string for args containing spaces (log-only).
-
 ## Do NOT change (would alter behavior)
 
 - `dest_path.exists()` in `AcsDirLink.link`/`unlink` (~79, ~95) is false for broken symlinks; fixing it changes behavior.
-- sbxold prepare (~918-922) generates an `acs_unprepare` that actually re-runs `prepare`; sbx3 (~992-996) correctly substitutes `"unprepare"`. Separate bug fix, not this refactor.
 - `AcsDirLink.parse_dir` (~52-66): different key sets per branch; do not simplify to `zip`.
 
 ## Explicitly excluded
@@ -28,3 +16,5 @@ Behavior-preserving refactor of `acs.py`. No docstrings. Do not change observabl
 - Item 3: `.env` writer split into generic `_write_env_file(path, build_env, tag, version_key)` plus schema-aware `_write_build_env_from_config(path, build_config, version_key)`, used with `SBXOC_VERSION` / `MBSOC_VERSION`. `DOCKERFILE` is injected into the env dict, so it still precedes the version line (msb ordering changed; semantically irrelevant).
 - Item 4: the three argparser loops in `_make_argparser` collapsed into one loop over `(classes, subparsers, parent)` tuples.
 - Item 5: prepare link loops use `_link_all`; unprepare unlink loops use `_unlink_all`. `SbxocUnprepareAction` now holds the shared `do()`, with `COMMON_LINKS` / `LABEL` set by `SbxoldocUnprepareAction` and `Sbx3ocUnprepareAction`.
+- Item 7: `if dir_links`, `mount_flags` via `"".join(...)`, dropped the no-op `unprepare_shcmd[...]` assignment in sbxold prepare, and `shlex.join(map(shlex.quote, ...))` -> `shlex.join(...)` in `_run_build` and sbx3 unprepare's `unprepare_shlex`. The dead sample inside the `Sbx3ocBuildAction.do` triple-quoted comment was left as-is.
+- Fix: sbxold prepare now substitutes `BaseUnprepareConfig.NAME`, so the generated `acs_unprepare` actually unprepares (matches sbx3).

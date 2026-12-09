@@ -841,8 +841,8 @@ class SbxoldocPrepareAction(SbxocPrepareAction):
         _link_all(SBXOLD_OPENCODE_COMMON_LINKS, dir_links, self.config.pretend)
 
         unprepare_shcmd = list(sys.argv)
-        unprepare_shcmd[sys.argv.index(str(BasePrepareConfig.NAME))] = str(
-            BasePrepareConfig.NAME
+        unprepare_shcmd[sys.argv.index(str(BasePrepareConfig.NAME))] = (
+            BaseUnprepareConfig.NAME
         )
         unprepare_shlex = shlex.join(unprepare_shcmd)
 
@@ -898,7 +898,7 @@ class Sbx3ocPrepareAction(SbxocPrepareAction):
         unprepare_shcmd[sys.argv.index(str(BasePrepareConfig.NAME))] = (
             BaseUnprepareConfig.NAME
         )
-        unprepare_shlex = shlex.join(map(shlex.quote, unprepare_shcmd))
+        unprepare_shlex = shlex.join(unprepare_shcmd)
 
         create_shcmd = ["sbx", "create", "sbx/opencode", "--name", "my-sandbox"]
         for d in dir_links:
@@ -939,10 +939,8 @@ class MsbocPrepareAction(BasePrepareAction):
         image_name = shlex.quote(image_name)
         dir_links = AcsDirLink.parse_dir_links(self.config.dirs)
         dir_mounts = [l.as_msb_mount_str() for l in dir_links]
-        mount_flags = ""
-        for d in dir_mounts:
-            mount_flags += f"\n    --mount-dir {d} \\"
-        workdir_path = dir_links[0].dest_path if len(dir_links) >= 1 else None
+        mount_flags = "".join(f"\n    --mount-dir {d} \\" for d in dir_mounts)
+        workdir_path = dir_links[0].dest_path if dir_links else None
         workdir = workdir_path or Path("/home/agent")
         workdir_flag = f"\n    --workdir {shlex.quote(str(workdir))} \\"
         container_name = shlex.quote(
@@ -1058,7 +1056,7 @@ def _load_build_config(path: Path, tag: str | None, label: str) -> dict[str, Any
 
 
 def _run_build(cmd: list[str], what: str) -> None:
-    logger.info(f"$ {shlex.join(map(shlex.quote, cmd))}")
+    logger.info(f"$ {shlex.join(cmd)}")
     process = Popen(cmd, stdout=PIPE, stderr=STDOUT)
     if process.stdout:
         for line in process.stdout:
