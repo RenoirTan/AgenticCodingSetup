@@ -8,7 +8,6 @@ from argparse import ArgumentParser, Namespace, _SubParsersAction
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from enum import StrEnum
 from pathlib import Path
 from subprocess import PIPE, STDOUT, Popen
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self
@@ -212,52 +211,6 @@ def _setup_logging() -> logging.Logger:
 logger = _setup_logging()
 
 
-class AcsSetup(StrEnum):
-    SBX_OPENCODE = "sbx_opencode"
-    SBX3 = "sbx3"
-    SBX3_OPENCODE = "sbx3_opencode"
-    MSB_OPENCODE = "msb_opencode"
-
-
-ACS_SETUP_ALIASES: dict[AcsSetup, set[str]] = {
-    AcsSetup.SBX_OPENCODE: {
-        str(AcsSetup.SBX_OPENCODE),
-        "sbxoc",
-    },
-    AcsSetup.SBX3: {
-        str(AcsSetup.SBX3),
-    },
-    AcsSetup.SBX3_OPENCODE: {
-        str(AcsSetup.SBX3_OPENCODE),
-        "sbx3oc",
-    },
-    AcsSetup.MSB_OPENCODE: {
-        str(AcsSetup.MSB_OPENCODE),
-        "msboc",
-    },
-}
-
-ACS_SETUP_ALIASES_REV: dict[str, AcsSetup] = {
-    a: k for k, v in ACS_SETUP_ALIASES.items() for a in v
-}
-
-
-class AcsCommand(StrEnum):
-    PREPARE = "prepare"
-    UNPREPARE = "unprepare"
-    BUILD = "build"
-
-
-@dataclass
-class AcsCmdConfig:
-    command: AcsCommand
-    setup: AcsSetup
-    dirs: list[str] = field(default_factory=list)
-    pretend: bool = field(default=False)
-    unlink_config: bool = field(default=False)
-    tag: str = field(default="")
-
-
 @dataclass
 class BaseConfig:
     HELP: ClassVar[str] = ""
@@ -367,10 +320,26 @@ class _BasePreparatoryConfig(BaseConfig):
 class BasePrepareConfig(_BasePreparatoryConfig):
     NAME: ClassVar[str] = "prepare"
     HELP: ClassVar[str] = "Prepare host for agent harness."
+    tag: str = field(default="")
+
+    @classmethod
+    def extract_namespace(cls, namespace: Namespace) -> dict[str, Any]:
+        return {
+            **super().extract_namespace(namespace),
+            "tag": namespace.tag,
+        }
 
     @staticmethod
     def add_prepare_flags_to(parser: ArgumentParser) -> ArgumentParser:
-        return _BasePreparatoryConfig.add_preparatory_flags_to(parser)
+        parser = _BasePreparatoryConfig.add_preparatory_flags_to(parser)
+        parser.add_argument(
+            "-t",
+            "--tag",
+            dest="tag",
+            default="",
+            help="Image tag",
+        )
+        return parser
 
     def to_action(self) -> BasePrepareAction:
         return BasePrepareAction(self)
@@ -937,6 +906,7 @@ class SbxoldocPrepareAction(SbxocPrepareAction):
 
     def do(self) -> None:
         logger.info("Preparing docker sbx opencode")
+        image_name = f"sbxoc:{self.config.tag}" if self.config.tag else "sbxoc"
         dir_links = AcsDirLink.parse_dir_links(self.config.dirs)
         logger.info("Linking opencode config")
         for link in SBXOLD_OPENCODE_COMMON_LINKS:
@@ -946,8 +916,8 @@ class SbxoldocPrepareAction(SbxocPrepareAction):
             d.link(pretend=self.config.pretend)
 
         unprepare_shcmd = list(sys.argv)
-        unprepare_shcmd[sys.argv.index(str(AcsCommand.PREPARE))] = str(
-            AcsCommand.UNPREPARE
+        unprepare_shcmd[sys.argv.index(str(BasePrepareConfig.NAME))] = str(
+            BasePrepareConfig.NAME
         )
         unprepare_shlex = shlex.join(unprepare_shcmd)
 
@@ -955,6 +925,8 @@ class SbxoldocPrepareAction(SbxocPrepareAction):
             "sbx",
             "create",
             "opencode",
+            "template",
+            image_name,
             "--kit",
             str(SBXOLD_OPENCODE_KIT_DEST),
         ]
@@ -984,8 +956,31 @@ acs_create() {{
 class Sbx3ocPrepareAction(SbxocPrepareAction):
     config: Sbx3ocPrepareConfig
 
+    def _resolve_kit_args(self) -> list[str]:
+        tag = self.config.tag
+        with SBX3_UNIVERSAL_BUILD_ARGS.open("r") as baf:
+            build_args = yaml.load(baf, Loader=yaml.CLoader)
+        ba_configs = build_args.get("configs")
+        if type(ba_configs) is not list:
+            raise ValueError(f"Bad {SBX3_UNIVERSAL_BUILD_ARGS}")
+        build_config = None
+        if tag:
+            for bc in ba_configs:
+                if bc["tag"] == tag:
+                    build_config = bc
+                    break
+        else:
+            build_config = ba_configs[-1]
+        if build_config is None:
+            raise ValueError(f"Could not find sbx3:{tag}")
+        logger.debug(f"Found config for {build_config['tag']}")
+        core_tag = build_config["environment"]["CORE_TAG"]
+        ddgs_tag = build_config["environment"]["DDGS_TAG"]
+        return ["--kit-arg", f"coreTag={core_tag}", "--kit-arg", f"ddgsTag={ddgs_tag}"]
+
     def do(self) -> None:
         logger.info("Preparing docker sbx3 opencode")
+        kit_args = self._resolve_kit_args()
         dir_links = AcsDirLink.parse_dir_links(self.config.dirs)
         logger.info("Linking opencode config")
         for link in SBX3_OPENCODE_COMMON_LINKS:
@@ -995,12 +990,12 @@ class Sbx3ocPrepareAction(SbxocPrepareAction):
             d.link(pretend=self.config.pretend)
 
         unprepare_shcmd = list(sys.argv)
-        unprepare_shcmd[sys.argv.index(str(AcsCommand.PREPARE))] = str(
-            AcsCommand.UNPREPARE
+        unprepare_shcmd[sys.argv.index(str(BasePrepareConfig.NAME))] = (
+            BaseUnprepareConfig.NAME
         )
         unprepare_shlex = shlex.join(map(shlex.quote, unprepare_shcmd))
 
-        create_shcmd = ["sbx", "create", "sbx/opencode:2.3.0", "--name", "my-sandbox"]
+        create_shcmd = ["sbx", "create", "sbx/opencode", "--name", "my-sandbox"]
         for d in dir_links:
             create_shcmd.append(str(d.dest_path))
         create_shcmd.append(str(SBX_OPENCODE_CONFIG_DEST))
@@ -1008,6 +1003,7 @@ class Sbx3ocPrepareAction(SbxocPrepareAction):
         create_shlex = shlex.join(create_shcmd)
 
         addkit_shcmd = ["sbx", "kit", "add", "my-sandbox", str(SBX3_OPENCODE_SET_DIR)]
+        addkit_shcmd.extend(kit_args)
         addkit_shlex = shlex.join(addkit_shcmd)
 
         # TODO: allow acs_create to separate additional args for create and addkit
@@ -1034,6 +1030,8 @@ class MsbocPrepareAction(BasePrepareAction):
 
     def do(self) -> None:
         logger.info("Preparing microsandbox opencode")
+        image_name = f"msboc:{self.config.tag}" if self.config.tag else "msboc"
+        image_name = shlex.quote(image_name)
         dir_links = AcsDirLink.parse_dir_links(self.config.dirs)
         dir_mounts = [l.as_msb_mount_str() for l in dir_links]
         mount_flags = ""
@@ -1060,7 +1058,7 @@ acs_create() {{
     --net "public,private,host" \\
     --mount-dir {config_mount} \\
     --mount-dir {universal_mount} \\{mount_flags}{workdir_flag}
-    msboc:latest "$@"
+    {image_name} "$@"
 }}
 # Run OpenCode in the created sandbox
 acs_exec() {{

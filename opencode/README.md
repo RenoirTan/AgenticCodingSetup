@@ -25,7 +25,7 @@ This setup targets [Microsandbox](https://microsandbox.dev/). Microsandbox is ge
 ./acs.py build msboc
 
 # Prepare host for sandbox
-./acs.py prepare msboc -d $HOME/example:/home/agent/projects/example
+./acs.py prepare msboc -t 2.5.0-1 -d $HOME/example:/home/agent/projects/example
 
 # To assist you to create the sandbox,
 # acs will helpfully print out commands you should run

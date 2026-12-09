@@ -35,7 +35,7 @@ error: sandbox 'opencode-website' not found
 
 ## [Microsandbox](https://microsandbox.dev/)
 
-Microsandbox feels more like you typical docker workload where you mount some directories and create a container based on an image. However, it is lacking quite a lot of features that are quite important.
+Microsandbox feels more like your typical docker workload where you mount some directories and create a container based on an image. However, it is lacking quite a lot of features that are quite important.
 
 1. Update port forwarding rules live (while machine is running). As of 0.7.9, microsandbox allows modification of ports, but this requires the sandbox to be restarted (although not recreated).
 2. Cannot update network egress rules at all. You must allow all destinations beforehand.
