@@ -3,6 +3,10 @@ name = "agentic-coding-setup"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
-    "microsandbox>=0.6.18",
     "pyyaml>=6.0.3",
+]
+
+[project.optional-dependencies]
+msb = [
+    "microsandbox>=0.7.9"
 ]
