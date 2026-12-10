@@ -178,9 +178,30 @@ MSB_OPENCODE_TEMPLATES_DIR = MSB_OPENCODE_DIR / "templates"
 MSB_OPENCODE_CONFIG_SRC = OPENCODE_CONFIG_DIR
 
 
+LOG_LEVEL: dict[str, int] = {
+    "critical": logging.CRITICAL,
+    "fatal": logging.FATAL,
+    "error": logging.ERROR,
+    "warning": logging.WARNING,
+    "warn": logging.WARNING,
+    "info": logging.INFO,
+    "": logging.INFO,
+    "debug": logging.DEBUG,
+    "notset": logging.NOTSET,
+}
+
+
+def _resolve_log_level() -> int:
+    raw = os.environ.get("ACS_LOG_LEVEL", "")
+    if (level := LOG_LEVEL.get(raw.strip().lower())) is not None:
+        return level
+    print(f"Invalid log level: {raw}", file=sys.stderr)
+    return logging.INFO
+
+
 def _setup_logging() -> logging.Logger:
     logger = logging.getLogger(__name__)
-    logger.setLevel(logging.DEBUG)
+    logger.setLevel(_resolve_log_level())
     log_formatter = logging.Formatter(
         "%(asctime)s [%(threadName)-12.12s] [%(levelname)-5.5s]  %(message)s"
     )
@@ -311,6 +332,7 @@ class _BasePreparatoryConfig(BaseConfig):
             "--dir",
             dest="dirs",
             action="append",
+            default=[],
             help="Additional directories to mount",
         )
         return parser
@@ -589,7 +611,12 @@ def _make_argparser() -> ArgumentParser:
 
     for classes, subparsers, parent in [
         (
-            [SbxocBuildConfig, SbxoldocBuildConfig, Sbx3ocBuildConfig, MsbocBuildConfig],
+            [
+                SbxocBuildConfig,
+                SbxoldocBuildConfig,
+                Sbx3ocBuildConfig,
+                MsbocBuildConfig,
+            ],
             build_subparsers,
             build_parent,
         ),
@@ -704,7 +731,9 @@ class SbxoldocBuildAction(SbxocBuildAction):
 
         os.chdir(SBXOLD_OPENCODE_DIR)
         build_config = _load_build_config(SBXOLD_OPENCODE_BUILD_ARGS, tag, "sbxoc")
-        _write_build_env_from_config(SBXOLD_OPENCODE_BUILD_ENV, build_config, "SBXOC_VERSION")
+        _write_build_env_from_config(
+            SBXOLD_OPENCODE_BUILD_ENV, build_config, "SBXOC_VERSION"
+        )
 
         build_cmd = [
             "docker",
@@ -804,7 +833,9 @@ class MsbocBuildAction(BaseBuildAction):
         logger.info(f"Building msboc:{tag or 'latest'}")
         os.chdir(MSB_OPENCODE_DIR)
         build_config = _load_build_config(MSB_OPENCODE_BUILD_ARGS, tag, "msboc")
-        _write_build_env_from_config(MSB_OPENCODE_BUILD_ENV, build_config, "MBSOC_VERSION")
+        _write_build_env_from_config(
+            MSB_OPENCODE_BUILD_ENV, build_config, "MBSOC_VERSION"
+        )
 
         build_cmd = [
             "docker",
