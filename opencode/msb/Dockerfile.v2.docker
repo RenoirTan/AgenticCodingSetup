@@ -1,0 +1,61 @@
+ARG OPENCODE_VERSION=2.3
+ARG DDGS_BRANCH=v9.16.1
+ARG UV_VERSION=0.12.13
+
+FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
+
+# FROM sbx/opencode:${OPENCODE_VERSION} AS opencode
+
+FROM debian:trixie-slim
+
+ARG OPENCODE_VERSION
+ARG DDGS_BRANCH
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+  bash \
+  ca-certificates \
+  curl \
+  git \
+  passwd \
+  python3 \
+  unzip \
+  nodejs \
+  npm \
+  sudo \
+  && rm -rf /var/lib/apt/lists/*
+RUN install -m 0755 -d /etc/apt/keyrings \
+  && curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc \
+  && chmod a+r /etc/apt/keyrings/docker.asc \
+  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian trixie stable" > /etc/apt/sources.list.d/docker.list \
+  && apt-get update \
+  && apt-get install -y --no-install-recommends \
+  iptables \
+  docker-ce \
+  docker-ce-cli \
+  containerd.io \
+  docker-buildx-plugin \
+  docker-compose-plugin \
+  && rm -rf /var/lib/apt/lists/*
+RUN groupadd --gid 1000 agent \
+  && useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash agent \
+  && install -d -o agent -g agent /opt/ddgs
+# Passwordless sudo based on docker sbx
+RUN echo 'agent ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/agent \
+  && chmod 0440 /etc/sudoers.d/agent
+RUN getent group docker >/dev/null || groupadd --system docker \
+  && usermod -aG docker agent
+
+COPY --from=uv /uv /uvx /usr/local/bin/
+
+WORKDIR /home/agent
+
+USER agent
+
+RUN curl -fsSL https://opencode.ai/v2/install -o /tmp/opencode-install.sh \
+  && bash /tmp/opencode-install.sh --version ${OPENCODE_VERSION} \
+  && rm /tmp/opencode-install.sh
+
+RUN git clone --depth 1 --branch ${DDGS_BRANCH} https://github.com/deedy5/ddgs /opt/ddgs \
+  && env --chdir=/opt/ddgs uv venv \
+  && env --chdir=/opt/ddgs uv sync --extra mcp

@@ -750,6 +750,9 @@ class SbxoldocBuildAction(SbxocBuildAction):
         image_shname = shlex.quote(image_name)
         template_path = SBXOLD_OPENCODE_TEMPLATES_DIR / f"{image_name}.tar"
         template_shpath = shlex.quote(str(template_path))
+        materialize_flag = (
+            " --materialize all" if "-docker-" in build_config["tag"] else ""
+        )
         output = f"""# Run the following commands to export and use the image.
 
 # Save image locally
@@ -853,6 +856,9 @@ class MsbocBuildAction(BaseBuildAction):
         MSB_OPENCODE_TEMPLATES_DIR.mkdir(parents=True, exist_ok=True)
         template_path = MSB_OPENCODE_TEMPLATES_DIR / f"{image_name}.tar"
         template_shpath = shlex.quote(str(template_path))
+        materialize_flag = (
+            " --materialize all" if "-docker-" in build_config["tag"] else ""
+        )
         output = f"""# Run the following commands to export and use the image.
 
 # Save image locally
@@ -863,7 +869,7 @@ acs_save_image() {{
 
 # Import image into microsandbox
 acs_load_image() {{
-  msb load --input {template_shpath}
+  msb load --input {template_shpath}{materialize_flag}
 }}"""
         print_all_std(output)
 
@@ -978,6 +984,43 @@ class MsbocPrepareAction(BasePrepareAction):
 
     def do(self) -> None:
         logger.info("Preparing microsandbox opencode")
+        if "-docker-" in self.config.tag:
+            self._prepare_docker()
+        else:
+            self._prepare_normal()
+
+    def _prepare_normal(self) -> None:
+        self._prepare(
+            [
+                (
+                    "acs_create",
+                    """    --cpus 2 \\
+    --memory 4G \\
+    --root-disk 4G \\""",
+                )
+            ]
+        )
+
+    def _prepare_docker(self) -> None:
+        self._prepare(
+            [
+                (
+                    "acs_create_owned",
+                    """    --cpus 4 \\
+    --memory 8G \\
+    --root-disk 4G \\
+    --mount-owned /var/lib/docker:kind=disk,size=20G \\""",
+                ),
+                (
+                    "acs_create_flat",
+                    """    --cpus 4 \\
+    --memory 8G \\
+    --root-disk flat:20G \\""",
+                ),
+            ]
+        )
+
+    def _prepare(self, variants: list[tuple[str, str]]) -> None:
         image_name = f"msboc:{self.config.tag}" if self.config.tag else "msboc"
         image_name = shlex.quote(image_name)
         dir_links = AcsDirLink.parse_dir_links(self.config.dirs)
@@ -993,19 +1036,23 @@ class MsbocPrepareAction(BasePrepareAction):
             f"{MSB_OPENCODE_CONFIG_SRC}:/home/agent/.config/opencode:rw"
         )
         universal_mount = shlex.quote(f"{UNIVERSAL_CONFIG_SRC}:/home/agent/.agents:rw")
-        output = f"""# Example: create the microsandbox
-acs_create() {{
+        create_functions = "\n\n".join(
+            f"""# Example: create the microsandbox
+{name}() {{
   msb create \\
     --name {container_name} \\
     --replace \\
-    --cpus 2 \\
-    --memory 2G \\
-    --root-disk 4G \\
+{resource_flags}
+    --pull never \\
     --net "public,private,host" \\
     --mount-dir {config_mount} \\
     --mount-dir {universal_mount} \\{mount_flags}{workdir_flag}
     {image_name} "$@"
-}}
+}}"""
+            for name, resource_flags in variants
+        )
+        output = f"""{create_functions}
+
 # Run OpenCode in the created sandbox
 acs_exec() {{
   msb exec -t {container_name} -- opencode "$@"
