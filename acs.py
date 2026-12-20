@@ -1057,6 +1057,19 @@ class MsbocPrepareAction(BasePrepareAction):
 acs_exec() {{
   msb exec -t {container_name} -- opencode "$@"
 }}"""
+        if "-docker-" in self.config.tag:
+            start_dockerd = shlex.quote("exec sudo dockerd >/tmp/dockerd.log 2>&1")
+            wait_dockerd = shlex.quote(
+                'timeout 60 sh -c "until docker info >/dev/null 2>&1; do sleep 1; done"'
+                " || { cat /tmp/dockerd.log; exit 1; }"
+            )
+            output += f"""
+
+# Start the Docker daemon in the created sandbox
+acs_dockerd() {{
+  msb exec -d {container_name} -- sh -c {start_dockerd}
+  msb exec {container_name} -- sh -c {wait_dockerd}
+}}"""
         print_all_std(output)
 
 
