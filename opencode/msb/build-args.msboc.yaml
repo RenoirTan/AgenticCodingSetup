@@ -64,3 +64,19 @@ configs:
       OPENCODE_VERSION: 2.6.5
       DDGS_BRANCH: v9.16.1
       UV_VERSION: 0.14.0
+  -
+    tag: 2.6.6-1
+    dockerfile: ./Dockerfile.v2
+    environment:
+      OPENCODE_VERSION: 2.6.6
+      DDGS_BRANCH: v9.16.1
+      UV_VERSION: 0.14.0
+      NODE_VERSION: "26"
+  -
+    tag: 2.6.6-docker-1
+    dockerfile: ./Dockerfile.v2.docker
+    environment:
+      OPENCODE_VERSION: 2.6.6
+      DDGS_BRANCH: v9.16.1
+      UV_VERSION: 0.14.0
+      NODE_VERSION: "26"

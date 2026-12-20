@@ -1,6 +1,7 @@
 ARG OPENCODE_VERSION=2.3
 ARG DDGS_BRANCH=v9.16.1
 ARG UV_VERSION=0.12.13
+ARG NODE_VERSION=26
 
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
@@ -10,6 +11,7 @@ FROM debian:trixie-slim
 
 ARG OPENCODE_VERSION
 ARG DDGS_BRANCH
+ARG NODE_VERSION
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
@@ -20,9 +22,10 @@ RUN apt-get update \
   passwd \
   python3 \
   unzip \
-  nodejs \
-  npm \
   sudo \
+  && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL https://deb.nodesource.com/setup_${NODE_VERSION}.x | bash - \
+  && apt-get install -y --no-install-recommends nodejs \
   && rm -rf /var/lib/apt/lists/*
 RUN install -m 0755 -d /etc/apt/keyrings \
   && curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc \
